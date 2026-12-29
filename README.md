@@ -24,17 +24,36 @@ Stop with `docker compose down`, or `docker compose down -v` to also delete save
 ## How it works
 
 ```mermaid
-flowchart TD
-    A[Incoming email] --> B[Classify intent and urgency]
-    B --> C[Search knowledge base]
-    B -->|bug or complex| D[Open ticket]
-    C --> E[Draft reply]
-    D --> E
-    E -->|default| F[Human review]
-    E -->|AUTO_SEND=true and low risk| G[Send reply]
-    F -->|approved or edited| G
-    F -->|rejected| H[End]
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	classify_intent(classify_intent)
+	search_documentation(search_documentation)
+	bug_tracking(bug_tracking)
+	write_response(write_response)
+	human_review(human_review)
+	send_reply(send_reply)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> classify_intent;
+	bug_tracking --> write_response;
+	classify_intent -.-> bug_tracking;
+	classify_intent -.-> search_documentation;
+	human_review -.-> __end__;
+	human_review -.-> send_reply;
+	search_documentation --> write_response;
+	write_response -.-> human_review;
+	write_response -.-> send_reply;
+	send_reply --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
 ```
+
+Solid lines are fixed edges and dotted lines are conditional ones. A ticket is opened only for bugs and complex issues. `human_review` sends an approved or edited draft and ends on rejection.
 
 **Review policy.** Every reply waits for a person by default. With `AUTO_SEND=true`, a reply is sent without review only if none of these apply:
 

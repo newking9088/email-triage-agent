@@ -59,7 +59,7 @@ async def lifespan(app: FastAPI):
         poller.join(timeout=30)
 
 
-app = FastAPI(title="Email Triage Agent", lifespan=lifespan)
+app = FastAPI(title="Email Triage", lifespan=lifespan)
 # There is no login yet, so refuse requests addressed to any other host name
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 

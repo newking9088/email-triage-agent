@@ -1,6 +1,6 @@
 """Labeled test emails for the fictional product in the knowledge base.
 
-The labels are a policy choice. Edit them to match how you want the agent to behave.
+The labels are a policy choice. Edit them to match how you want the workflow to behave.
 """
 
 from typing import NamedTuple
@@ -15,7 +15,7 @@ ACCOUNT = "Account changes"
 
 
 class Example(NamedTuple):
-    """One email and what the agent should do with it. None means the label is not scored."""
+    """One email and what the workflow should do with it. None means the label is not scored."""
 
     category: str
     email: str

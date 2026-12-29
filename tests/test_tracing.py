@@ -44,7 +44,7 @@ class MaskTests(unittest.TestCase):
             "extra": {"metadata": copy.deepcopy(value)},
         }
         self.assertNotIn("ann@example.com", str(client._run_transform(run)))
-        self.assertEqual(value, {"text": "ann@example.com"})  # the agent's data is untouched
+        self.assertEqual(value, {"text": "ann@example.com"})  # the workflow's data is untouched
 
     def test_no_client_is_created_when_tracing_is_off(self):
         with patch.object(tracing, "tracing_is_enabled", return_value=False):

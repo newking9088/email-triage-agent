@@ -8,7 +8,7 @@ packages = ["src/email_agent"]
 [project]
 name = "email-triage-agent"
 version = "0.1.0"
-description = "LangGraph agent that triages support email, with human review and LangSmith evaluation"
+description = "LangGraph workflow that triages support email, with human review and LangSmith evaluation"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

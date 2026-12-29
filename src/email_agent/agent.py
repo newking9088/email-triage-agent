@@ -1,4 +1,4 @@
-"""LangGraph agent that triages customer support email."""
+"""LangGraph workflow that triages customer support email."""
 
 import os
 import re

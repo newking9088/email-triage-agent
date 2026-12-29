@@ -40,7 +40,7 @@ def inbound_ids() -> list[str]:
 
 
 def read(message_id: str) -> dict:
-    """Return one message as the fields the agent needs."""
+    """Return one message as the fields the workflow needs."""
     message = _get(f"/api/v1/message/{urllib.parse.quote(message_id)}")
     return {
         "email_id": message_id,

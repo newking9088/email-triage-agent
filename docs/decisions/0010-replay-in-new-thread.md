@@ -19,7 +19,7 @@ A script copies the state saved before a chosen step into a new thread and runs 
 ## Consequences
 
 - The original record does not change.
-- Replay shows what the agent does now, not exactly what it did then.
+- Replay shows what the workflow does now, not exactly what it did then.
 
 ## References
 

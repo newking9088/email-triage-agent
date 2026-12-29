@@ -1,4 +1,4 @@
-"""Turn incoming mail into agent runs and report where each one stands."""
+"""Turn incoming mail into workflow runs and report where each one stands."""
 
 import logging
 import threading

@@ -94,6 +94,10 @@ class AgentTests(unittest.TestCase):
         with cli.open_graph(self.database) as graph, self.assertRaises(ValueError):
             cli.decide(graph, "missing", True)
 
+    def test_readme_diagram_matches_the_graph(self):
+        readme = (Path(__file__).parents[1] / "README.md").read_text(encoding="utf-8")
+        self.assertIn(agent.builder.compile().get_graph().draw_mermaid().strip(), readme)
+
     def test_search_returns_relevant_sections_or_nothing(self):
         self.assertTrue(search("The export button does nothing")[0].startswith("Export problems"))
         self.assertEqual(search("zebra"), [])

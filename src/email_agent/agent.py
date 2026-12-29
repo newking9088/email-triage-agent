@@ -172,11 +172,9 @@ def send_reply(state: EmailAgentState) -> dict:
     return {"status": "sent"}
 
 
-def route_after_classify(state: EmailAgentState) -> list[str]:
-    """Search for every email, and open a ticket only for bugs and complex issues."""
-    if state["classification"]["intent"] in ["bug", "complex"]:
-        return ["search_documentation", "bug_tracking"]
-    return ["search_documentation"]
+def route_to_ticket(state: EmailAgentState) -> list[str]:
+    """Open a ticket only for bugs and complex issues."""
+    return ["bug_tracking"] if state["classification"]["intent"] in ["bug", "complex"] else []
 
 
 builder = StateGraph(EmailAgentState)
@@ -188,9 +186,8 @@ builder.add_node("human_review", human_review)
 builder.add_node("send_reply", send_reply)
 
 builder.add_edge(START, "classify_intent")
-builder.add_conditional_edges(
-    "classify_intent", route_after_classify, ["search_documentation", "bug_tracking"]
-)
+builder.add_edge("classify_intent", "search_documentation")
+builder.add_conditional_edges("classify_intent", route_to_ticket, ["bug_tracking"])
 builder.add_edge("search_documentation", "write_response")
 builder.add_edge("bug_tracking", "write_response")
 builder.add_edge("send_reply", END)

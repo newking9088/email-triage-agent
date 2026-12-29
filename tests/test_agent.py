@@ -98,6 +98,13 @@ class AgentTests(unittest.TestCase):
         readme = (Path(__file__).parents[1] / "README.md").read_text(encoding="utf-8")
         self.assertIn(agent.builder.compile().get_graph().draw_mermaid().strip(), readme)
 
+    def test_ticket_only_for_bugs_and_search_for_every_email(self):
+        for intent in ("question", "bug", "complex"):
+            agent.llm.classification = {**HARMLESS, "intent": intent}
+            result, _ = self.submit(email_id=intent)
+            self.assertIsNotNone(result.get("search_results"), intent)
+            self.assertEqual(bool(result.get("ticket_id")), intent != "question", intent)
+
     def test_search_returns_relevant_sections_or_nothing(self):
         self.assertTrue(search("The export button does nothing")[0].startswith("Export problems"))
         self.assertEqual(search("zebra"), [])

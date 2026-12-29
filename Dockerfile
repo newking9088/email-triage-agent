@@ -1,0 +1,12 @@
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY src ./src
+RUN uv sync --locked --no-dev --no-editable
+
+RUN useradd --create-home app
+USER app
+
+EXPOSE 8000
+CMD ["/app/.venv/bin/uvicorn", "email_agent.web:app", "--host", "0.0.0.0", "--port", "8000"]

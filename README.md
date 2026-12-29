@@ -2,6 +2,25 @@
 
 A LangGraph agent that classifies customer support email, looks up relevant documentation, drafts a reply and holds it for human approval.
 
+It is a production-style reference that runs on your machine: a mail server, a review page and Postgres, with no external services apart from the model. Design decisions and known limits are in [docs/architecture.md](docs/architecture.md).
+
+## Quick start
+
+Requires Docker and an OpenAI API key.
+
+```bash
+git clone <repository-url>
+cd email-triage-agent
+cp .env.example .env    # then add your OPENAI_API_KEY
+docker compose up --build --wait
+```
+
+1. Open the review page at http://localhost:8000 and send the test email.
+2. Edit the draft if you like, then approve it.
+3. Read the reply in the mailbox at http://localhost:8025.
+
+Stop with `docker compose down`, or `docker compose down -v` to also delete saved emails. There is no login, so keep the ports bound to your machine. If LangSmith tracing is enabled in `.env`, email text is sent to LangSmith.
+
 ## How it works
 
 ```mermaid
@@ -25,20 +44,18 @@ flowchart TD
 
 The keyword check is a safety net and can be worded around. Keep `AUTO_SEND` off unless the evaluation results are acceptable for your use.
 
-**Not yet connected.** Sending prints the reply to the console, ticket IDs are generated locally, and the knowledge base holds sample content for a fictional product.
+**Not real yet.** Mail stays in the local mailbox, ticket IDs are generated locally, and the knowledge base holds sample content for a fictional product.
 
-## Setup
+## Running without Docker
 
 Requires Python 3.11 to 3.13, [uv](https://docs.astral.sh/uv/) and an OpenAI API key.
 
 ```bash
-git clone <repository-url>
-cd email-triage-agent
 uv sync
 cp .env.example .env    # then add your OPENAI_API_KEY
 ```
 
-## Usage
+## Command line
 
 ```bash
 uv run email-agent submit "The export button does nothing." --sender customer@example.com --id ticket-1
@@ -80,10 +97,11 @@ The tests use a fake model and make no provider requests.
 ## Project layout
 
 ```
-src/email_agent/    agent graph, search, command line interface, knowledge base
+src/email_agent/    agent graph, mail, review API and page, command line, knowledge base
 evals/              LangSmith evaluation
 tests/              offline tests
-docs/               reference material
+docs/               architecture and reference material
+compose.yaml        local stack: app, Postgres, mail server
 ```
 
 ## Reference and license

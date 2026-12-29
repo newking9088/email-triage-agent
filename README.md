@@ -1,66 +1,91 @@
-# lca-langgraphV1-essentials
+# Email Triage Agent
 
-### Choose model access
+A LangGraph agent that classifies customer support email, looks up relevant documentation, drafts a reply and holds it for human approval.
 
-**Direct provider access is the default.** Copy `example.env` to `.env` in the
-language directory and replace the key for the provider selected in the lesson.
-OpenAI examples need `OPENAI_API_KEY`; Anthropic examples need `ANTHROPIC_API_KEY`.
-You do not need a LangSmith account for direct model access or local Ollama models.
+## How it works
 
-**LangSmith Gateway is opt-in.** Your workspace administrator must first
-[configure provider secrets and model access](https://docs.langchain.com/langsmith/llm-gateway-admin-setup).
-For supported OpenAI and Anthropic chat models, put these values in `.env`:
-
-```dotenv
-LANGSMITH_GATEWAY=true
-LANGSMITH_API_KEY=your_langsmith_api_key_here
-LANGSMITH_TRACING=false
+```mermaid
+flowchart TD
+    A[Incoming email] --> B[Classify intent and urgency]
+    B --> C[Search knowledge base]
+    B -->|bug or complex| D[Open ticket]
+    C --> E[Draft reply]
+    D --> E
+    E -->|default| F[Human review]
+    E -->|AUTO_SEND=true and low risk| G[Send reply]
+    F -->|approved or edited| G
+    F -->|rejected| H[End]
 ```
 
-For shell configuration instead of `.env`:
+**Review policy.** Every reply waits for a person by default. With `AUTO_SEND=true`, a reply is sent without review only if none of these apply:
+
+- urgency is high or critical
+- intent is billing or complex
+- the email contains money language such as an amount, "refund" or "invoice"
+
+The keyword check is a safety net and can be worded around. Keep `AUTO_SEND` off unless the evaluation results are acceptable for your use.
+
+**Not yet connected.** Sending prints the reply to the console, ticket IDs are generated locally, and the knowledge base holds sample content for a fictional product.
+
+## Setup
+
+Requires Python 3.11 to 3.13, [uv](https://docs.astral.sh/uv/) and an OpenAI API key.
 
 ```bash
-export LANGSMITH_GATEWAY=true
-export LANGSMITH_API_KEY=your_langsmith_api_key_here
-export LANGSMITH_TRACING=false
+git clone <repository-url>
+cd email-triage-agent
+uv sync
+cp .env.example .env    # then add your OPENAI_API_KEY
 ```
 
-Replace the placeholder with your workspace key. `LANGSMITH_GATEWAY_API_KEY`, if
-set, overrides `LANGSMITH_API_KEY` for gateway model calls only. Leave it unset
-unless you need separate authentication for model calls and tracing. Local
-provider keys are not needed for these gateway chat calls; provider secrets live
-in the workspace. Keep the lesson's model names unchanged and ensure your
-workspace allows those models. Gateway access can incur usage charges.
+## Usage
 
-The same settings can be exported in your shell before starting Jupyter or
-Studio. Restart the kernel or process after changing them; existing shell
-variables take precedence over `.env`. Unset `LANGSMITH_GATEWAY`, or set it to
-`false`, `0`, or `no` to return to direct access. `true`, `1`, and `yes` enable the
-default gateway (case-insensitive). A regional gateway base URL, such as
-`https://eu.gateway.smith.langchain.com`, can replace `true`; the SDK appends each
-provider's path. `LANGSMITH_ENDPOINT` configures tracing, not gateway routing.
-Do not add whitespace to flag values: other nonempty values are treated as URLs.
-Remove explicit model API keys, base URLs, and provider base-URL environment
-overrides when opting in; these can take precedence over automatic routing.
+```bash
+uv run email-agent submit "The export button does nothing." --sender customer@example.com --id ticket-1
+uv run email-agent pending
+uv run email-agent approve ticket-1
+uv run email-agent approve ticket-1 --response "Replacement text"
+uv run email-agent reject ticket-1
+```
 
-Sync dependencies using the language README. Python requires
-`langchain-openai>=1.4.2`, `langchain-anthropic>=1.5.1`, and
-`langchain-core>=1.5.3` for the flag and workspace-key fallback. JavaScript uses
-verified gateway-capable `@langchain/openai>=1.8.5`,
-`@langchain/anthropic>=1.6.6`, and `@langchain/core>=1.5.0`. Both language lockfiles
-are updated. See [direct model access](https://docs.langchain.com/langsmith/llm-gateway-direct-model-access)
-for supported integrations and regional endpoints.
+Paused emails are saved in a SQLite database (`checkpoints.sqlite`, or the path in `EMAIL_AGENT_DB`), so they can be reviewed after a restart. The database contains email text; protect it accordingly.
 
-Gateway routing does **not** replace credentials for tools, search, embeddings,
-or separately configured evaluator models. Keep their direct-provider keys.
-Tracing remains optional and independent: leave it disabled without tracing
-credentials, or enable it using the language README. Ollama examples stay local;
-the gateway flag does not turn them into hosted OpenAI models.
+### LangGraph Studio
 
-Python notebooks run `doublecheck_env("example.env")` after `load_dotenv()`.
-It checks the default chat provider listed in `example.env`; when changing
-providers, pass `chat_provider_keys=("ANTHROPIC_API_KEY",)`. Pass
-`direct_api_keys=("OPENAI_API_KEY",)` if an embedding or evaluator also needs that
-key directly. In JavaScript, run `node check-env.mjs OPENAI_API_KEY` from `js/`
-(or `ANTHROPIC_API_KEY`, or both names for all lessons). The check reads `.env`
-and shell settings without contacting a provider or printing credentials.
+```bash
+uv run langgraph dev
+```
+
+Studio uses its own persistence, separate from the command line database. Provide the review decision as JSON, for example `{"approved": true}`.
+
+## Evaluation
+
+```bash
+uv run --env-file .env python evals/run_eval.py --prefix baseline
+```
+
+This needs `OPENAI_API_KEY` and `LANGSMITH_API_KEY`. It creates the `email-triage-v2` dataset in LangSmith on the first run and checks intent, urgency, review routing, ticket creation and whether replies are supported by the email or documentation. The cases include manipulation attempts and reworded versions that avoid the keyword check.
+
+The evaluation turns `AUTO_SEND` on, because with review on by default every case would pass the routing check. The dataset is not updated after it is created; rename it in `evals/run_eval.py` after changing the examples.
+
+## Development
+
+```bash
+uv run ruff check .
+uv run python -m unittest discover -s tests
+```
+
+The tests use a fake model and make no provider requests.
+
+## Project layout
+
+```
+src/email_agent/    agent graph, search, command line interface, knowledge base
+evals/              LangSmith evaluation
+tests/              offline tests
+docs/               reference material
+```
+
+## Reference and license
+
+Derived from LangChain's LangGraph Essentials course; the course slides are in [docs/](docs/langgraph-v1-essentials.pdf). Released under the [MIT License](LICENSE).

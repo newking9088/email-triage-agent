@@ -39,7 +39,7 @@ def read_email(state: EmailAgentState) -> EmailAgentState:
     """Extract and parse email content"""
     pass
 
-llm = ChatOpenAI(model="gpt-5-mini")
+llm = ChatOpenAI(model="gpt-5.4-mini")
 
 def classify_intent(state: EmailAgentState) -> EmailAgentState:
     """Use LLM to classify email intent and urgency, then route accordingly"""

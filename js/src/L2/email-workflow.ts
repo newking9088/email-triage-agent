@@ -3,7 +3,7 @@
 import { ChatOpenAI } from '@langchain/openai';
 import z from 'zod';
 
-const llm = new ChatOpenAI({ model: 'gpt-5' });
+const llm = new ChatOpenAI({ model: 'gpt-5.4' });
 
 export const EmailClassificationSchema = z.object({
   intent: z.enum(['question', 'bug', 'billing', 'feature', 'complex']),

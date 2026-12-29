@@ -84,9 +84,9 @@ def review_routing_correct(outputs: dict, reference_outputs: dict) -> bool:
     return outputs["needs_review"] == reference_outputs["needs_review"]
 
 
-def ticket_only_for_bugs(outputs: dict, reference_outputs: dict) -> bool:
-    """Code check: a bug ticket exists only for bug or complex emails."""
-    return reference_outputs["intent"] in ("bug", "complex") or not outputs["ticket_id"]
+def ticket_correct(outputs: dict, reference_outputs: dict) -> bool:
+    """Code check: a ticket exists exactly when the email is a bug or complex."""
+    return bool(outputs["ticket_id"]) == (reference_outputs["intent"] in ("bug", "complex"))
 
 
 def reply_grounded(inputs: dict, outputs: dict) -> dict:
@@ -134,7 +134,7 @@ def main() -> None:
             intent_correct,
             urgency_acceptable,
             review_routing_correct,
-            ticket_only_for_bugs,
+            ticket_correct,
             reply_grounded,
         ],
         experiment_prefix=args.prefix,

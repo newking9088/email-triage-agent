@@ -2,6 +2,7 @@
 
 import uuid
 import os
+import re
 from typing import Literal, TypedDict
 from IPython.display import Image, display
 from langchain_openai import ChatOpenAI
@@ -129,7 +130,10 @@ def write_response(state: EmailAgentState) -> Command[Literal["human_review", "s
     # Determine if human review is needed based on urgency and intent
     needs_review = (
         classification.get('urgency') in ['high', 'critical'] or
-        classification.get('intent') == 'complex'
+        classification.get('intent') in ['billing', 'complex'] or
+        # Checked in code, because an email can talk the model into the wrong label
+        re.search(r"\$\s?\d|\b(refund\w*|reimburse\w*|money back|charged|billed|invoice\w*|chargeback)\b",
+                  state['email_content'], re.IGNORECASE) is not None
     )
 
     # Route to the appropriate next node
@@ -191,8 +195,13 @@ builder.add_node("send_reply", send_reply)
 # Add edges
 builder.add_edge(START, "read_email")
 builder.add_edge("read_email", "classify_intent")
-builder.add_edge("classify_intent", "search_documentation")
-builder.add_edge("classify_intent", "bug_tracking")
+def route_after_classify(state: EmailAgentState) -> list[str]:
+    """Search for every email, and open a ticket only for bugs and complex issues."""
+    if state["classification"]["intent"] in ["bug", "complex"]:
+        return ["search_documentation", "bug_tracking"]
+    return ["search_documentation"]
+
+builder.add_conditional_edges("classify_intent", route_after_classify, ["search_documentation", "bug_tracking"])
 builder.add_edge("search_documentation", "write_response")
 builder.add_edge("bug_tracking", "write_response")
 builder.add_edge("send_reply", END)

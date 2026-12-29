@@ -39,6 +39,7 @@ class WebTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
         os.environ.pop("DATABASE_URL", None)
         os.environ.pop("AUTO_SEND", None)
+        os.environ.pop("TAVILY_API_KEY", None)
         sender = patch.object(mail, "send")
         self.send = sender.start()
         self.addCleanup(sender.stop)

@@ -1,7 +1,15 @@
-"""Keyword search over the Markdown knowledge base."""
+"""Search the Markdown knowledge base, and optionally the web."""
 
+import json
+import logging
+import os
 import re
+import urllib.request
 from pathlib import Path
+
+TAVILY_URL = "https://api.tavily.com/search"
+
+logger = logging.getLogger(__name__)
 
 KNOWLEDGE_BASE = Path(__file__).parent / "knowledge_base"
 
@@ -37,3 +45,24 @@ def search(query: str, directory: Path = KNOWLEDGE_BASE, limit: int = 3) -> list
     scored = [(len(wanted & _terms(section)), section) for section in _sections(directory)]
     matches = sorted((item for item in scored if item[0]), key=lambda item: -item[0])
     return [section for _, section in matches[:limit]]
+
+
+def web_search(query: str, limit: int = 3) -> list[str]:
+    """Return web results from Tavily, or nothing when TAVILY_API_KEY is not set."""
+    key = os.getenv("TAVILY_API_KEY", "").strip()
+    if not key or not query.strip():
+        return []
+    request = urllib.request.Request(
+        TAVILY_URL,
+        data=json.dumps({"query": query, "max_results": limit}).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            results = json.load(response)["results"]
+    except (OSError, ValueError, KeyError):
+        logger.warning("Web search failed; continuing without it", exc_info=True)
+        return []
+    return [
+        f"Web result, not verified ({item['url']}):\n{item['content'][:1000]}" for item in results
+    ]

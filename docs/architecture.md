@@ -28,6 +28,8 @@ The graph itself is described in the [README](../README.md#how-it-works).
 
 **Polling inside the web process.** One process makes per-email locking simple. It also means exactly one replica.
 
+**Web search is opt-in.** It only runs with a Tavily key, receives the topic rather than the email, and forces human review because web pages can carry instructions.
+
 **Keyword search.** No extra service or cost, and easy to inspect. It also returns loosely related sections, so retrieval needs its own evaluation before it is improved.
 
 ## Failure behaviour
@@ -35,6 +37,7 @@ The graph itself is described in the [README](../README.md#how-it-works).
 | Failure | What happens now |
 |---|---|
 | Model or mail server call fails | The run resumes from its last saved step, up to three attempts per process, then shows as failed |
+| Web search fails | The draft uses the local knowledge base only |
 | App restarts | Paused and unfinished emails are picked up from Postgres |
 | Approve is clicked twice | A per-email lock and the saved state allow one reply |
 | App stops after the mail server accepts a reply but before the step is saved | **The reply can be sent twice** |

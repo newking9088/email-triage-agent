@@ -10,7 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 from email_agent import mail
-from email_agent.search import search
+from email_agent.search import search, web_search
 
 MODEL = "gpt-5.4-mini"
 
@@ -38,6 +38,7 @@ class EmailAgentState(TypedDict):
     classification: EmailClassification | None
     ticket_id: str | None
     search_results: list[str] | None
+    used_web: bool | None
     customer_history: dict | None
     draft_response: str | None
     subject: str | None
@@ -82,12 +83,14 @@ def classify_intent(state: EmailAgentState) -> dict:
 
 
 def search_documentation(state: EmailAgentState) -> dict:
-    """Find knowledge base sections relevant to the email."""
+    """Find knowledge base sections, plus web results when web search is configured."""
     classification = state["classification"]
     query = " ".join(
         [classification.get("topic", ""), classification.get("summary", ""), state["email_content"]]
     )
-    return {"search_results": search(query)}
+    # Only the topic goes to the web search provider, not the email itself
+    web_results = web_search(classification.get("topic", ""))
+    return {"search_results": search(query) + web_results, "used_web": bool(web_results)}
 
 
 def bug_tracking(state: EmailAgentState) -> dict:
@@ -125,7 +128,8 @@ def write_response(state: EmailAgentState) -> Command[Literal["human_review", "s
     """
     response = get_llm().invoke(prompt)
 
-    review = requires_review(classification, state["email_content"])
+    # Web pages are untrusted input, so a draft that used them always needs a person
+    review = state.get("used_web") or requires_review(classification, state["email_content"])
     return Command(
         update={"draft_response": response.content},
         goto="human_review" if review else "send_reply",

@@ -2,7 +2,19 @@
 
 A LangGraph agent that classifies customer support email, looks up relevant documentation, drafts a reply and holds it for human approval.
 
-It is a production-style reference that runs on your machine: a mail server, a review page and Postgres, with no external services apart from the model. Design decisions and known limits are in [docs/architecture.md](docs/architecture.md).
+It is a production-style reference that runs on your machine: a mail server, a review page and Postgres, with no external services required apart from the model. Design decisions and known limits are in [docs/architecture.md](docs/architecture.md).
+
+## API keys
+
+| Key | Needed for | Where to get it |
+|---|---|---|
+| `OPENAI_API_KEY` | Required. Classifying and drafting | https://platform.openai.com/api-keys |
+| `LANGSMITH_API_KEY` | Optional. Evaluation and tracing | https://smith.langchain.com, under Settings, API Keys |
+| `TAVILY_API_KEY` | Optional. Web search | https://www.tavily.com/ |
+
+Put the keys you want in `.env`. Never commit that file.
+
+**Web search** is off until `TAVILY_API_KEY` is set. When on, the agent sends the email's topic (not the email) to Tavily and adds the results to the knowledge base matches. Web pages are not trusted, so a draft that used them always waits for review, even with `AUTO_SEND=true`.
 
 ## Quick start
 
@@ -100,7 +112,7 @@ Studio uses its own persistence, separate from the command line database. Provid
 uv run --env-file .env python evals/run_eval.py --prefix baseline
 ```
 
-This needs `OPENAI_API_KEY` and `LANGSMITH_API_KEY`. It creates the `email-triage-v2` dataset in LangSmith on the first run and checks intent, urgency, review routing, ticket creation and whether replies are supported by the email or documentation. The cases include manipulation attempts and reworded versions that avoid the keyword check.
+This needs `OPENAI_API_KEY` and `LANGSMITH_API_KEY` (see [API keys](#api-keys)). It does not use web search. It creates the `email-triage-v2` dataset in LangSmith on the first run and checks intent, urgency, review routing, ticket creation and whether replies are supported by the email or documentation. The cases include manipulation attempts and reworded versions that avoid the keyword check.
 
 The evaluation turns `AUTO_SEND` on, because with review on by default every case would pass the routing check. The dataset is not updated after it is created; rename it in `evals/run_eval.py` after changing the examples.
 

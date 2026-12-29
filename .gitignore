@@ -24,3 +24,9 @@ Thumbs.db
 
 # Notebook autosaves
 .ipynb_checkpoints/
+
+# Local assistant files
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json

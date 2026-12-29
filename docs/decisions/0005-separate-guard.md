@@ -4,7 +4,7 @@ Status: Accepted. Planned.
 
 ## Context
 
-Two reworded attacks passed the current classifier and keyword rule. One study found that the best classifier is not the best guard, and that a separate guard catches emails the classifier misses. Another found prompt-based defenses left roughly 70% of attacks working.
+With `AUTO_SEND=true`, 13 of 30 risky emails passed the current classifier and keyword rule at least once in three [baseline](../../evals/baseline.json) runs. One study found that the best classifier is not the best guard, and that a separate guard catches emails the classifier misses. Another found prompt-based defenses left roughly 70% of attacks working.
 
 ## Options
 

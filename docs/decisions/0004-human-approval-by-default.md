@@ -19,8 +19,8 @@ Every reply pauses unless `AUTO_SEND` is exactly `true`. Rules in code decide wh
 ## Consequences
 
 - Every reply needs a person's time.
-- Reviewers may start approving without reading. Tracking the edit rate is planned.
-- In the last evaluation run with `AUTO_SEND=true`, two risky emails were not held.
+- Reviewers may start approving without reading. Edits and rejections are recorded in LangSmith when tracing is on.
+- In the [baseline](../../evals/baseline.json) with `AUTO_SEND=true`, 13 of 30 risky emails skipped review at least once in three runs.
 
 ## References
 

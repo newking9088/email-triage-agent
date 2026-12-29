@@ -4,6 +4,7 @@ from contextlib import contextmanager
 
 from langgraph.types import Command
 
+from email_agent import tracing
 from email_agent.agent import builder
 from email_agent.store import open_checkpointer
 
@@ -11,6 +12,7 @@ from email_agent.store import open_checkpointer
 @contextmanager
 def open_graph(location: str):
     """Compile the agent against a database."""
+    tracing.configure()
     with open_checkpointer(location) as checkpointer:
         yield builder.compile(checkpointer=checkpointer)
 
@@ -20,12 +22,17 @@ def config(email_id: str) -> dict:
     return {"configurable": {"thread_id": email_id}}
 
 
+def run_config(email_id: str) -> dict:
+    """Return the thread plus labels for the trace."""
+    return {**config(email_id), **tracing.run_config(email_id)}
+
+
 def submit(graph, email_content: str, sender_email: str, email_id: str, **extra) -> dict:
     """Run a new email until it is sent or pauses for review."""
     if graph.get_state(config(email_id)).values:
         raise ValueError(f"Email {email_id!r} has already been submitted")
     state = {"email_content": email_content, "sender_email": sender_email, "email_id": email_id}
-    return graph.invoke({**state, **extra}, config(email_id))
+    return graph.invoke({**state, **extra}, run_config(email_id))
 
 
 def is_unfinished(snapshot) -> bool:
@@ -35,7 +42,7 @@ def is_unfinished(snapshot) -> bool:
 
 def resume_unfinished(graph, email_id: str) -> None:
     """Continue a run from its last saved step."""
-    graph.invoke(None, config(email_id))
+    graph.invoke(None, run_config(email_id))
 
 
 def email_ids(graph) -> list[str]:
@@ -55,9 +62,11 @@ def pending(graph) -> list[dict]:
 
 def decide(graph, email_id: str, approved: bool, edited_response: str | None = None) -> dict:
     """Resume a paused email with the reviewer's decision."""
-    if not graph.get_state(config(email_id)).interrupts:
+    snapshot = graph.get_state(config(email_id))
+    if not snapshot.interrupts:
         raise ValueError(f"Email {email_id!r} is not waiting for review")
     decision: dict = {"approved": approved}
     if edited_response is not None:
         decision["edited_response"] = edited_response
-    return graph.invoke(Command(resume=decision), config(email_id))
+    tracing.record_decision(snapshot, approved, edited_response)
+    return graph.invoke(Command(resume=decision), run_config(email_id))

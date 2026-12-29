@@ -18,8 +18,8 @@ Match words between the email and each section, and return the top three.
 
 ## Consequences
 
-- It can return unrelated sections. This was seen for an export problem.
-- Retrieval is not measured yet. If its score is poor, revisit this decision.
+- In the [baseline](../../evals/baseline.json), it found every relevant section in 82% of runs, but only 18% of the sections it returned were relevant.
+- Next step: require a stronger match, and measure again before considering vector search.
 
 ## References
 

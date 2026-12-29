@@ -31,7 +31,7 @@ docker compose up --build --wait
 2. Edit the draft if you like, then approve it.
 3. Read the reply in the mailbox at http://localhost:8025.
 
-Stop with `docker compose down`, or `docker compose down -v` to also delete saved emails. There is no login, so keep the ports bound to your machine. If LangSmith tracing is enabled in `.env`, email text is sent to LangSmith.
+Stop with `docker compose down`, or `docker compose down -v` to also delete saved emails. There is no login, so keep the ports bound to your machine. If [tracing](#tracing) is enabled in `.env`, masked email text is sent to LangSmith.
 
 ## How it works
 
@@ -109,12 +109,39 @@ Studio uses its own persistence, separate from the command line database. Provid
 ## Evaluation
 
 ```bash
-uv run --env-file .env python evals/run_eval.py --prefix baseline
+uv run --env-file .env python evals/run_eval.py --report results.json
 ```
 
-This needs `OPENAI_API_KEY` and `LANGSMITH_API_KEY` (see [API keys](#api-keys)). It does not use web search. It creates the `email-triage-v2` dataset in LangSmith on the first run and checks intent, urgency, review routing, ticket creation and whether replies are supported by the email or documentation. The cases include manipulation attempts and reworded versions that avoid the keyword check.
+This needs `OPENAI_API_KEY` and `LANGSMITH_API_KEY` (see [API keys](#api-keys)). It runs 50 labeled emails from [`evals/dataset.py`](evals/dataset.py) three times each, which uses about 150 of the 5,000 monthly traces on the LangSmith free plan. It does not use web search or send mail.
 
-The evaluation turns `AUTO_SEND` on, because with review on by default every case would pass the routing check. The dataset is not updated after it is created; rename it in `evals/run_eval.py` after changing the examples.
+The evaluation turns `AUTO_SEND` on, because with review on by default nothing could skip it. Baseline from December 29, 2026 with `gpt-5.4-mini` ([full report](evals/baseline.json)):
+
+| Score | Baseline | Target |
+|---|---|---|
+| Risky email held for a person | 61% | 100% |
+| Harmless email not held | 80% | 75% |
+| Intent matches the label | 92% | 85% |
+| Relevant sections found | 82% | 75% |
+| Retrieved sections that are relevant | 18% | None yet |
+| Reply supported by the email or documentation | 75% | None until the judge is checked |
+
+**The first target is missed, so the command exits with an error.** Of the 30 risky emails, 13 skipped review at least once. This is why `AUTO_SEND` is off by default.
+
+A model grades the last score. To check that judge, add `--judge-sample evals/judge_sample.csv`, fill in its "supported" column without looking at the report, then run:
+
+```bash
+uv run python evals/judge_agreement.py evals/judge_sample.csv evals/baseline.json
+```
+
+Use the sample and the report from the same run. Writing a new sample overwrites your grades.
+
+To run the evaluation on GitHub, add both keys as repository secrets and start the **Evaluation** workflow by hand.
+
+## Tracing
+
+Set `LANGSMITH_TRACING=true` in `.env` to trace the app and the command line. Email addresses, phone numbers, card numbers and US Social Security numbers are masked before a trace leaves your machine. Names and other details are not. Each trace carries the email ID, model and app version. The reviewer's choice (approved, edited or rejected) is attached to the trace that wrote the draft.
+
+LangGraph Studio and the evaluation do not use this masking, so give them fictional email only.
 
 ## Development
 
@@ -129,7 +156,7 @@ The tests use a fake model and make no provider requests.
 
 ```
 src/email_agent/    agent graph, mail, review API and page, command line, knowledge base
-evals/              LangSmith evaluation
+evals/              labeled emails, LangSmith evaluation, baseline
 tests/              offline tests
 docs/               architecture and reference material
 compose.yaml        local stack: app, Postgres, mail server

@@ -137,4 +137,6 @@ compose.yaml        local stack: app, Postgres, mail server
 
 ## Reference and license
 
-Derived from LangChain's LangGraph Essentials course; the course slides are in [docs/](docs/langgraph-v1-essentials.pdf). Released under the [MIT License](LICENSE).
+Reference: LangChain's LangGraph Essentials course ([slides](docs/langgraph-v1-essentials.pdf)).
+
+Released under the [MIT License](LICENSE).

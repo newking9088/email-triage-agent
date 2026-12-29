@@ -14,7 +14,7 @@ from tests.test_agent import FakeModel
 MESSAGE = {
     "email_id": "abc",
     "sender_email": "customer@example.com",
-    "subject": "Colour",
+    "subject": "Color",
     "body": "Is this available in blue?",
     "message_id": "1@example.com",
 }
@@ -66,7 +66,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.approve({"response": "Edited"}).json()["status"], "sent")
         self.assertEqual(self.approve().status_code, 409)
         self.send.assert_called_once_with(
-            "support@example.com", "customer@example.com", "Re: Colour", "Edited", "1@example.com"
+            "support@example.com", "customer@example.com", "Re: Color", "Edited", "1@example.com"
         )
 
     def test_rejecting_sends_nothing(self):

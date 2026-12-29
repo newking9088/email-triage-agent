@@ -4,7 +4,7 @@ Status: Accepted. Built, with an Agent Server demo planned.
 
 ## Context
 
-The agent needs an API and a review page that any reader can run at no cost beyond the model.
+The workflow needs an API and a review page that any reader can run at no cost beyond the model.
 
 ## Options
 

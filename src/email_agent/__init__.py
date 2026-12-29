@@ -1,1 +1,1 @@
-"""Email triage agent."""
+"""Email triage workflow."""

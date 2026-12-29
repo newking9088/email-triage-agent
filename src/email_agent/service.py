@@ -11,7 +11,7 @@ from email_agent.store import open_checkpointer
 
 @contextmanager
 def open_graph(location: str):
-    """Compile the agent against a database."""
+    """Compile the workflow against a database."""
     tracing.configure()
     with open_checkpointer(location) as checkpointer:
         yield builder.compile(checkpointer=checkpointer)

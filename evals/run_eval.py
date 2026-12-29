@@ -1,4 +1,4 @@
-"""Evaluate the email agent in LangSmith and check the scores against targets.
+"""Evaluate the email workflow in LangSmith and check the scores against targets.
 
 Run from the repository root:
     uv run --env-file .env python evals/run_eval.py --report results.json
@@ -139,7 +139,7 @@ EVALUATORS = [
 
 
 def make_target(graph):
-    """Return the function under test: one email in, the agent's decisions out."""
+    """Return the function under test: one email in, the workflow's decisions out."""
 
     def target(inputs: dict) -> dict:
         config = {"configurable": {"thread_id": str(uuid.uuid4())}}

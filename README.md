@@ -1,6 +1,6 @@
-# Email Triage Agent
+# Email Triage
 
-A LangGraph agent that classifies customer support email, looks up relevant documentation, drafts a reply and holds it for human approval.
+A LangGraph workflow that classifies customer support email, looks up relevant documentation, drafts a reply and holds it for human approval. The steps are fixed in code; models only read and write text.
 
 It is a production-style reference that runs on your machine: a mail server, a review page and Postgres, with no external services required apart from the model. The [architecture document](docs/architecture.md) covers who it is for, the risks and how each is handled, and links to a [record of each decision](docs/decisions/README.md). [Design questions](docs/design-questions.md) lists what to ask before building an agent.
 
@@ -14,7 +14,7 @@ It is a production-style reference that runs on your machine: a mail server, a r
 
 Put the keys you want in `.env`. Never commit that file.
 
-**Web search** is off until `TAVILY_API_KEY` is set. When on, the agent sends the email's topic (not the email) to Tavily and adds the results to the knowledge base matches. Web pages are not trusted, so a draft that used them always waits for review, even with `AUTO_SEND=true`.
+**Web search** is off until `TAVILY_API_KEY` is set. When on, the workflow sends the email's topic (not the email) to Tavily and adds the results to the knowledge base matches. Web pages are not trusted, so a draft that used them always waits for review, even with `AUTO_SEND=true`.
 
 ## Quick start
 
@@ -155,7 +155,7 @@ The tests use a fake model and make no provider requests.
 ## Project layout
 
 ```
-src/email_agent/    agent graph, mail, review API and page, command line, knowledge base
+src/email_agent/    workflow graph, mail, review API and page, command line, knowledge base
 evals/              labeled emails, LangSmith evaluation, baseline
 tests/              offline tests
 docs/               architecture and reference material

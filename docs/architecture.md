@@ -54,7 +54,7 @@ It does not decide refunds, change accounts, or replace a mail security gateway.
 
 ```mermaid
 flowchart LR
-    C["Customer<br/>[person]"] -->|email| S["Email triage agent<br/>[system]"]
+    C["Customer<br/>[person]"] -->|email| S["Email triage workflow<br/>[system]"]
     S -->|approved reply| C
     R["Support agent<br/>[person]"] -->|reviews drafts| S
     S -->|email text| O["OpenAI<br/>[external]"]
@@ -78,7 +78,7 @@ This follows two pieces of guidance: use a predefined workflow when the steps ar
 
 ```mermaid
 flowchart LR
-    M["Mailpit<br/>[mail server]"] -->|polls| A["App<br/>[Python, FastAPI]<br/>poller, agent, review page"]
+    M["Mailpit<br/>[mail server]"] -->|polls| A["App<br/>[Python, FastAPI]<br/>poller, workflow, review page"]
     A -->|approved reply| M
     A <--> P[("Postgres<br/>[checkpoints]")]
     A --> O["OpenAI"]
@@ -89,7 +89,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    M["Mailpit<br/>[mail server]"] -->|polls| W["Worker<br/>[Python]<br/>runs the agent"]
+    M["Mailpit<br/>[mail server]"] -->|polls| W["Worker<br/>[Python]<br/>runs the workflow"]
     W -->|approved reply| M
     W <--> P[("Postgres<br/>[checkpoints, status, sends]")]
     W --> O["OpenAI"]
@@ -97,7 +97,7 @@ flowchart LR
     B["Reviewer's browser"] --> V
 ```
 
-### Agent graph
+### Workflow graph
 
 The [README](../README.md#how-it-works) shows the current graph, generated from the code. The planned graph adds a screening step before classification:
 

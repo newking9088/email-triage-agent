@@ -20,6 +20,7 @@ Code defines the steps. Models classify and draft text. No model can call a tool
 
 - An email can influence the wording of a draft, but not which actions exist.
 - New kinds of work need a code change.
+- The repository, package and command keep "agent" in their names, because renaming them would break links and imports.
 
 ## References
 

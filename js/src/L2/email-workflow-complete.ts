@@ -13,7 +13,7 @@ import { generateId } from '../utils.js';
 import z from 'zod';
 
 const llm = new ChatOpenAI({
-  model: 'gpt-5-nano',
+  model: 'gpt-5.4-nano',
 });
 
 export const EmailClassificationSchema = z.object({

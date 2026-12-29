@@ -53,7 +53,7 @@ graph TD;
 	__start__ --> classify_intent;
 	bug_tracking --> write_response;
 	classify_intent -.-> bug_tracking;
-	classify_intent -.-> search_documentation;
+	classify_intent --> search_documentation;
 	human_review -.-> __end__;
 	human_review -.-> send_reply;
 	search_documentation --> write_response;

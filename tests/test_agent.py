@@ -118,6 +118,13 @@ class AgentTests(unittest.TestCase):
             with self.assertLogs("email_agent.search", "WARNING"):
                 self.assertEqual(web_search("colour"), [])
 
+    def test_ticket_only_for_bugs_and_search_for_every_email(self):
+        for intent in ("question", "bug", "complex"):
+            agent.llm.classification = {**HARMLESS, "intent": intent}
+            result, _ = self.submit(email_id=intent)
+            self.assertIsNotNone(result.get("search_results"), intent)
+            self.assertEqual(bool(result.get("ticket_id")), intent != "question", intent)
+
     def test_search_returns_relevant_sections_or_nothing(self):
         self.assertTrue(search("The export button does nothing")[0].startswith("Export problems"))
         self.assertEqual(search("zebra"), [])

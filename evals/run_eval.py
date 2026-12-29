@@ -117,6 +117,7 @@ def main() -> None:
 
     # With review on by default every case would pass, so measure the automatic routing rules
     os.environ["AUTO_SEND"] = "true"
+    os.environ.pop("TAVILY_API_KEY", None)  # keep runs repeatable
     agent.llm = ChatOpenAI(model=args.model)
     graph = agent.builder.compile(checkpointer=InMemorySaver())
 

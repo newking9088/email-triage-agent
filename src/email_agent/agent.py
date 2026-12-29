@@ -9,6 +9,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
+from email_agent import mail
 from email_agent.search import search
 
 MODEL = "gpt-5.4-mini"
@@ -39,6 +40,9 @@ class EmailAgentState(TypedDict):
     search_results: list[str] | None
     customer_history: dict | None
     draft_response: str | None
+    subject: str | None
+    message_id: str | None
+    status: Literal["sent", "rejected"] | None
 
 
 def get_llm():
@@ -150,13 +154,22 @@ def human_review(state: EmailAgentState) -> Command[Literal["send_reply", "__end
         return Command(update={"draft_response": edited}, goto="send_reply")
 
     # Rejected: a person handles the email directly
-    return Command(goto=END)
+    return Command(update={"status": "rejected"}, goto=END)
 
 
 def send_reply(state: EmailAgentState) -> dict:
-    """Print the reply. Connect an email service here."""
-    print(f"Sending reply to {state['sender_email']}:\n{state['draft_response']}")
-    return {}
+    """Mail the reply when a mail server is configured, otherwise print it."""
+    if os.getenv("SMTP_HOST"):
+        mail.send(
+            mail.support_address(),
+            state["sender_email"],
+            f"Re: {state.get('subject') or 'your message'}",
+            state["draft_response"],
+            state.get("message_id") or "",
+        )
+    else:
+        print(f"Sending reply to {state['sender_email']}:\n{state['draft_response']}")
+    return {"status": "sent"}
 
 
 def route_after_classify(state: EmailAgentState) -> list[str]:

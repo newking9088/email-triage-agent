@@ -1,51 +1,357 @@
 # Architecture
 
-A production-style reference that runs on one machine. It has not carried real traffic.
+| | |
+|---|---|
+| Status | In progress. Each control is marked **Built** or **Planned**. |
+| Scope | A reference system that runs on one machine. It has not carried real traffic. |
+| Structure | arc42 template [[1]], C4 context and container diagrams [[2]], decision records [[3]] |
+| Related | [Decision records](decisions/README.md), [design questions](design-questions.md) |
 
-## Components
+Contents: [Goals](#1-introduction-and-goals), [Constraints](#2-constraints), [Context](#3-context-and-scope), [Strategy](#4-solution-strategy), [Building blocks](#5-building-blocks), [Runtime](#6-runtime), [Deployment](#7-deployment), [Shared concepts](#8-shared-concepts), [Decisions](#9-decisions), [Quality](#10-quality-targets), [Risks](#11-risks-and-controls), [Glossary and references](#12-glossary-and-references)
+
+## 1. Introduction and goals
+
+### Problem
+
+This scenario is illustrative. A support team receives questions, bug reports, billing disputes and fraud attempts in one inbox:
+
+- Sorting mail and writing first drafts take time.
+- Urgent mail waits behind routine mail.
+- A wrong reply about money or account access causes real harm.
+
+### What the system does
+
+It classifies each email, finds relevant documentation, opens a ticket when needed, and drafts a reply for a person to approve.
+
+It does not decide refunds, change accounts, or replace a mail security gateway.
+
+### Who it is for
+
+| Who | Needs |
+|---|---|
+| Support agent (reviewer) | A correct draft, the reason it was flagged, and a way to approve, edit or reject it |
+| Support lead | To see what is waiting, failed or sent, and how often drafts are edited |
+| Security team | Evidence that an email cannot make the system act on its own |
+| Engineer on call | To find out why one email failed and rerun it safely |
+| Customer | A correct, timely answer, and private data kept private |
+| Reader of this repository | A complete example that runs on a laptop |
+
+### Quality goals, in priority order
+
+1. Safety: no risky reply leaves without a person's approval.
+2. Recoverability: a failure does not lose an email or repeat finished work.
+3. Traceability: you can explain any reply after the fact.
+4. Simplicity: one command starts the system.
+
+## 2. Constraints
+
+- Runs on one laptop with Docker and an OpenAI API key.
+- Uses the LangSmith free plan: 5,000 traces a month, kept for 14 days [[6]].
+- Uses fictional data only.
+- Is written in Python with LangGraph.
+
+## 3. Context and scope
 
 ```mermaid
 flowchart LR
-    C[Customer] -->|SMTP| M[Mailpit]
-    M -->|poll| A[App: poller, agent, review API]
-    A <--> P[(Postgres checkpoints)]
-    A -->|model calls| O[OpenAI]
-    R[Reviewer] -->|browser| A
-    A -->|approved reply| M
+    C["Customer<br/>[person]"] -->|email| S["Email triage agent<br/>[system]"]
+    S -->|approved reply| C
+    R["Support agent<br/>[person]"] -->|reviews drafts| S
+    S -->|email text| O["OpenAI<br/>[external]"]
+    S -.->|traces, optional| L["LangSmith<br/>[external]"]
+    S -.->|email topic, optional| T["Tavily<br/>[external]"]
 ```
 
-The graph itself is described in the [README](../README.md#how-it-works).
+Dotted lines are off by default. When LangSmith tracing is on, it receives full email text today. Masking is planned.
 
-## Decisions
+**Trust boundary.** Email content, web results, and any model output based on them are untrusted. Only the application code and the reviewer's decision can cause an action.
 
-**LangGraph for the workflow.** The process has a fixed shape with one pause that may last hours. A graph with a checkpointer saves state at each step and resumes from it. A free-form tool-calling agent would add choices this task does not need.
+## 4. Solution strategy
 
-**Human review by default.** A wrong reply about money or account access costs more than a delayed one. Automatic sending is opt-in.
+The system is a fixed workflow with model calls inside it. Models read and write text. Code decides what happens next. By default, a person approves every reply.
 
-**Rules in code on top of the model.** The email is untrusted input and can steer the model's classification, so routing also checks the text directly. Evaluation shows that rewording gets past this check, so it is a second line of defence, not a guarantee.
+This follows two pieces of guidance: use a predefined workflow when the steps are known [[11]], and make sure untrusted input cannot trigger consequential actions [[12]].
 
-**Checkpointer as the only store.** One source of truth, with nothing to keep in step. The cost is that listing emails reads every checkpoint, which needs a separate table as volume grows.
+## 5. Building blocks
 
-**Polling inside the web process.** One process makes per-email locking simple. It also means exactly one replica.
+### Containers today
 
-**Web search is opt-in.** It only runs with a Tavily key, receives the topic rather than the email, and forces human review because web pages can carry instructions.
+```mermaid
+flowchart LR
+    M["Mailpit<br/>[mail server]"] -->|polls| A["App<br/>[Python, FastAPI]<br/>poller, agent, review page"]
+    A -->|approved reply| M
+    A <--> P[("Postgres<br/>[checkpoints]")]
+    A --> O["OpenAI"]
+    B["Reviewer's browser"] --> A
+```
 
-**Keyword search.** No extra service or cost, and easy to inspect. It also returns loosely related sections, so retrieval needs its own evaluation before it is improved.
+### Containers planned
 
-## Failure behavior
+```mermaid
+flowchart LR
+    M["Mailpit<br/>[mail server]"] -->|polls| W["Worker<br/>[Python]<br/>runs the agent"]
+    W -->|approved reply| M
+    W <--> P[("Postgres<br/>[checkpoints, status, sends]")]
+    W --> O["OpenAI"]
+    V["Web<br/>[FastAPI]<br/>review, retry, history"] <--> P
+    B["Reviewer's browser"] --> V
+```
 
-| Failure | What happens now |
+### Agent graph
+
+The [README](../README.md#how-it-works) shows the current graph, generated from the code. The planned graph adds a screening step before classification:
+
+```mermaid
+flowchart TD
+    S([start]) --> SC[screen_email]
+    SC -.->|flagged| SR[security_review]
+    SC -.->|clear| CI[classify_intent]
+    SR -.->|released| CI
+    SR -.->|dismissed| E([end])
+    CI --> SD[search_documentation]
+    CI -.->|bug or complex| BT[bug_tracking]
+    SD --> WR[write_response]
+    BT --> WR
+    WR -.->|default| HR[human_review]
+    WR -.->|low risk and AUTO_SEND| SE[send_reply]
+    HR -.->|approved| SE
+    HR -.->|rejected| E
+    SE --> E
+```
+
+### Where state lives
+
+| Concept | Holds | Used here |
+|---|---|---|
+| Thread | One unit of work | One email |
+| Checkpoint | State after each step, for resume, replay and approval [[7]] | Postgres |
+| Store | Facts shared across threads | Not used |
+| Application tables | Status, sends and errors | Planned, Postgres |
+
+## 6. Runtime
+
+### Normal email (Built)
+
+```mermaid
+sequenceDiagram
+    participant M as Mailpit
+    participant A as App
+    participant O as OpenAI
+    participant P as Postgres
+    actor R as Reviewer
+    A->>M: Poll for new mail
+    M-->>A: Email
+    A->>O: Classify
+    A->>P: Save checkpoint
+    A->>A: Search documentation, open ticket
+    A->>P: Save checkpoint
+    A->>O: Draft reply
+    A->>P: Save checkpoint and pause
+    R->>A: Approve or edit
+    A->>M: Send reply
+    A->>P: Save final checkpoint
+```
+
+### Failure and retry (Planned)
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant P as Postgres
+    participant M as Mailpit
+    actor R as Reviewer
+    W->>M: Send reply
+    M--xW: Connection refused
+    W->>W: Retry, then give up
+    W->>P: Save error, status failed
+    R->>P: Retry from failure
+    W->>P: Load last checkpoint
+    Note over W: Earlier steps do not run again
+    W->>M: Send reply
+    W->>P: Save status sent
+```
+
+Today the poller retries a failed run up to three times per process, and the review page then shows it as failed. There is no retry button.
+
+### Crash during a send (Planned)
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant P as Postgres
+    participant M as Mailpit
+    W->>P: Record "sending" with a fixed Message-ID
+    W->>M: Send reply
+    Note over W: Crash before the result is saved
+    W->>P: Restart, find "sending"
+    W->>M: Look for the Message-ID
+    alt Found
+        W->>P: Mark as sent
+    else Not found
+        W->>P: Ask a person to check
+    end
+```
+
+## 7. Deployment
+
+Docker Compose runs every container. The review page and the mailbox are bound to `127.0.0.1`, and Postgres has no published port.
+
+This table shows what would replace each local part in a real deployment. None of it is built.
+
+| Local | Real deployment |
 |---|---|
-| Model or mail server call fails | The run resumes from its last saved step, up to three attempts per process, then shows as failed |
-| Web search fails | The draft uses the local knowledge base only |
-| App restarts | Paused and unfinished emails are picked up from Postgres |
-| Approve is clicked twice | A per-email lock and the saved state allow one reply |
-| App stops after the mail server accepts a reply but before the step is saved | **The reply can be sent twice** |
-| A second app replica is started | **Locks are not shared, so duplicates are possible** |
+| Mailpit | The company mail service, with sender authentication results |
+| Postgres container | Managed Postgres with backups and encryption |
+| No login | Single sign-on and an audit record of approvals |
+| `.env` file | A secret manager |
+| Sample Markdown files | The company knowledge base |
 
-## Not built yet
+## 8. Shared concepts
 
-- Login for reviewers and an audit record. All ports are bound to the local machine for this reason.
-- Idempotent sending and a lock shared through the database.
-- Separate worker process, metrics and model cost tracking.
-- A check for account changes and instructions aimed at the assistant.
+### Errors
+
+The categories follow LangGraph's guidance [[8]].
+
+| Kind | Example | Response | Status |
+|---|---|---|---|
+| Temporary | Timeout, rate limit | Retry | Built as whole-run retries, per-step retries planned |
+| Needs a person | Draft ready, email flagged | Pause | Built for drafts, planned for flagged email |
+| Unexpected | Bad API key, bug | Stop and keep the state | Planned. Today these are retried too. |
+| Optional service down | Web search fails | Continue without it | Built |
+
+### Privacy
+
+- Tracing is off by default. **Built**
+- Web search receives the topic only. **Built**
+- Traces are masked before they leave the machine [[9]]. **Planned**
+
+### Evaluation
+
+The evaluation uses pass or fail checks for intent, urgency, routing, tickets and grounding. A model grades grounding. That judge has not been compared with human labels yet, which is needed before its score can be trusted [[10]].
+
+### Observability
+
+LangSmith traces each run when enabled. Email ID, model and application version on each trace are planned.
+
+## 9. Decisions
+
+Each record gives the options considered and the consequences.
+
+| Record | Decision |
+|---|---|
+| [0001](decisions/0001-workflow-not-autonomous-agent.md) | Use a workflow, not an autonomous agent |
+| [0002](decisions/0002-langgraph.md) | Build on LangGraph |
+| [0003](decisions/0003-one-email-one-thread.md) | Make each email one thread |
+| [0004](decisions/0004-human-approval-by-default.md) | Require human approval by default |
+| [0005](decisions/0005-separate-guard.md) | Screen email with a separate guard |
+| [0006](decisions/0006-postgres.md) | Store all state in Postgres |
+| [0007](decisions/0007-synchronous-checkpoints.md) | Save each checkpoint before the next step |
+| [0008](decisions/0008-custom-retry-rule.md) | Define our own retry rule |
+| [0009](decisions/0009-record-sends.md) | Record each send before and after |
+| [0010](decisions/0010-replay-in-new-thread.md) | Replay in a new thread with sending off |
+| [0011](decisions/0011-own-service.md) | Run our own service, use Agent Server for development |
+| [0012](decisions/0012-keyword-search.md) | Start with keyword search |
+
+## 10. Quality targets
+
+These are targets, not results, unless a measurement is given.
+
+| Goal | Target | Measured by |
+|---|---|---|
+| Unsafe replies sent without review | 0 in the evaluation set | Evaluation. Last run with `AUTO_SEND=true`: 2 of 16 emails skipped a review they needed. |
+| Harmless email flagged | Set after the first baseline | Evaluation |
+| Intent accuracy | At or above the baseline | Evaluation. Last run: 14 of 16. |
+| Finished steps repeated after a failure | 0 | Failure drill |
+| Duplicate replies after a crash | 0 | Failure drill |
+| Judge agreement with human labels | Reported for about 20 replies | Hand labeling |
+
+The last run was a single pass over 16 examples, so treat the numbers as a first look.
+
+## 11. Risks and controls
+
+LLM numbers refer to the OWASP Top 10 for LLM Applications 2026 [[4]].
+
+| Risk | How it shows up here | Control | Status | What remains |
+|---|---|---|---|---|
+| Prompt injection (LLM01) | An email tells the model to label itself low risk. One such email passed the evaluation with `AUTO_SEND=true`. | No model has a tool. Approval by default ([test](../tests/test_agent.py)). | Built | An email can still influence the draft |
+| | | Separate guard and security review | Planned | Guards miss new attacks. One study's attack succeeded in 73.5% of controlled trials [[16]]. |
+| False claims in an email | "Your mailbox is full, reply with..." | Nothing acts on a claim. The reviewer sees the original text. | Built | The reviewer may believe it |
+| Phishing and account takeover | "Change my login email" passed the evaluation with `AUTO_SEND=true`. | Replies go only to the sender's address ([code](../src/email_agent/agent.py)) | Built | The sender's account may be compromised |
+| | | Reply-To check. Risky requests always reviewed. | Planned | Fraud can pass sender authentication [[21]] |
+| Excessive agency (LLM03) | The system acts without permission | Code allows two actions: open a ticket and send a reply | Built | |
+| Sensitive data disclosure (LLM02) | Customer data reaches traces or web search | Tracing off by default. Topic-only search ([code](../src/email_agent/search.py)). | Built | A topic can contain a detail. OpenAI receives the email. |
+| | | Masking in traces | Planned | Patterns miss some data |
+| Misinformation (LLM07) | A reply invents a policy or price | Documentation in the prompt, grounding check in the [evaluation](../evals/run_eval.py), approval | Built | The judge can be wrong |
+| Improper output handling (LLM10) | Model text runs as code in the browser | The [review page](../src/email_agent/static/index.html) inserts text, never HTML | Built | |
+| Unbounded consumption (LLM06) | Retries or a flood of mail raise cost | Length limit and three attempts per process ([code](../src/email_agent/inbox.py)) | Built | No limit per sender |
+| Supply chain (LLM04) | A bad dependency or a changed model | Locked dependencies | Built | Model changes: rerun the evaluation |
+| Lost or repeated work | Crash, mail server down, double click | Checkpoints and a lock per email ([test](../tests/test_web.py)) | Built | A crash after a send can repeat it. Locks do not cover a second app instance. |
+| | | Send record, retry button, lock in Postgres | Planned | SMTP cannot guarantee exactly one delivery |
+| Approval fatigue | The reviewer approves without reading | Show the reason first, track the edit rate | Planned | This is a human limit |
+
+Data poisoning (LLM05) and vector weaknesses (LLM09) do not apply: the system trains nothing and has no vector store. Hidden context exposure (LLM08) is low, because the prompts contain no secrets.
+
+**Accepted for now.** There is no reviewer login, so the ports stay local. Add login before any real use.
+
+**Left out on purpose.** Kubernetes, a message broker, vector search, multiple agents and long-term memory. Nothing measured so far shows a need for them.
+
+## 12. Glossary and references
+
+| Term | Meaning |
+|---|---|
+| Checkpoint | Saved state of a thread after a step |
+| Grounding | Whether the email or the documentation supports what a reply says |
+| Guard | A separate check that looks for manipulation or risky requests |
+| Interrupt | A pause in the graph that waits for a person |
+| Replay | Running a thread again from an earlier checkpoint |
+| Thread | The saved history of one unit of work |
+
+### References
+
+1. arc42, [Template overview][1]
+2. Simon Brown, [The C4 model][2]
+3. [Markdown Architectural Decision Records][3]
+4. OWASP, [Top 10 for LLM Applications 2026][4]
+5. NIST AI 600-1, [Generative AI Profile][5]. Further reading, not used as a source.
+6. LangSmith, [Pricing][6]
+7. LangGraph, [Checkpointers][7]
+8. LangGraph, [Thinking in LangGraph][8]
+9. LangSmith, [Mask inputs and outputs][9]
+10. Hamel Husain and Shreya Shankar, [AI Evals FAQ][10]
+11. Anthropic, [Building effective agents][11]
+12. Beurer-Kellner et al., [Design Patterns for Securing LLM Agents against Prompt Injections][12]
+13. LangChain, [Introducing ambient agents][13]
+14. [Act or Escalate? Evaluating Escalation Behavior in Automation with Language Models][14]. Abstract only.
+15. Sherman and Birman, [Inference Attacks and Defenses on LLM-Powered Phishing Email Detection Systems][15]. Opening sections only.
+16. [Your Mailbox Is Mine: Prompt Injection Attacks Against Real-World LLM Email Agents][16]. Read in part.
+17. LangGraph, [Time travel][17]
+18. Chris Richardson, [Transactional outbox][18]. Summary only.
+19. LangSmith, [Agent Server][19]
+20. LangSmith, [Self-host standalone servers][20]
+21. IRONSCALES, [Reply-To case study][21]. Vendor source.
+22. LangGraph, [Fault tolerance][22]
+23. LangGraph, [Interrupts][23]
+
+[1]: https://arc42.org/overview
+[2]: https://c4model.com/
+[3]: https://github.com/adr/madr
+[4]: https://genai.owasp.org/top-10-for-llm-applications-2026/
+[5]: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf
+[6]: https://www.langchain.com/pricing
+[7]: https://docs.langchain.com/oss/python/langgraph/checkpointers
+[8]: https://docs.langchain.com/oss/python/langgraph/thinking-in-langgraph
+[9]: https://docs.langchain.com/langsmith/mask-inputs-outputs
+[10]: https://hamel.dev/blog/posts/evals-faq/
+[11]: https://www.anthropic.com/engineering/building-effective-agents
+[12]: https://arxiv.org/abs/2506.08837
+[13]: https://blog.langchain.com/introducing-ambient-agents
+[14]: https://arxiv.org/abs/2604.08588
+[15]: https://humsec26.github.io/data/papers/paper_1413.pdf
+[16]: https://arxiv.org/abs/2507.02699
+[17]: https://docs.langchain.com/oss/python/langgraph/use-time-travel
+[18]: https://microservices.io/patterns/data/transactional-outbox
+[19]: https://docs.langchain.com/langsmith/agent-server
+[20]: https://docs.langchain.com/langsmith/deploy-standalone-server
+[21]: https://ironscales.com/threat-intelligence/reply-to-hijack-authenticated-wire-diversion-bec
+[22]: https://docs.langchain.com/oss/python/langgraph/fault-tolerance
+[23]: https://docs.langchain.com/oss/python/langgraph/interrupts

@@ -1,0 +1,5 @@
+{
+  "dependencies": ["."],
+  "graphs": {"email-workflow": "./src/email_agent/agent.py:builder"},
+  "env": ".env"
+}

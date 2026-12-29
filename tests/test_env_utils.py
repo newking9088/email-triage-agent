@@ -1,6 +1,5 @@
 """Exercise environment checks without provider requests."""
 
-import importlib.util
 import io
 import os
 import tempfile
@@ -11,16 +10,8 @@ from unittest.mock import patch
 
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[1]
-HELPERS = [
-    path
-    for path in (
-        ROOT / "env_utils/env_utils.py",
-        ROOT / "python/env_utils.py",
-        ROOT / "python_local/env_utils.py",
-    )
-    if path.exists()
-]
+from email_agent import env_utils
+
 EXAMPLE = """# Chat providers: OPENAI_API_KEY
 OPENAI_API_KEY='your_openai_api_key_here'
 ANTHROPIC_API_KEY=your_anthropic_api_key_here
@@ -35,21 +26,13 @@ LANGSMITH_GATEWAY=false
 
 class EnvironmentTests(unittest.TestCase):
     def check_output(self, env, **kwargs):
-        outputs = []
-        for path in HELPERS:
-            spec = importlib.util.spec_from_file_location("env_utils", path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            with tempfile.TemporaryDirectory() as directory:
-                example = Path(directory) / "example.env"
-                example.write_text(EXAMPLE)
-                output = io.StringIO()
-                with patch.dict(os.environ, env, clear=True), redirect_stdout(output):
-                    module.doublecheck_env(str(example), **kwargs)
-                outputs.append(output.getvalue())
-        self.assertTrue(outputs)
-        self.assertTrue(all(output == outputs[0] for output in outputs))
-        return outputs[0]
+        with tempfile.TemporaryDirectory() as directory:
+            example = Path(directory) / "example.env"
+            example.write_text(EXAMPLE)
+            output = io.StringIO()
+            with patch.dict(os.environ, env, clear=True), redirect_stdout(output):
+                env_utils.doublecheck_env(str(example), **kwargs)
+        return output.getvalue()
 
     def test_direct_modes_require_selected_provider_only(self):
         for flag in ("", "false", "FALSE", "0", "no"):

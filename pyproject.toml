@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/email_agent"]
+
+[project]
+name = "email-triage-agent"
+version = "0.1.0"
+description = "LangGraph agent that triages support email, with human review and LangSmith evaluation"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "langchain-openai>=1.4.2",
+    "langgraph>=1.0.0",
+    "langgraph-checkpoint-sqlite>=3.0.0",
+    "langsmith>=0.10.15",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+email-agent = "email_agent.cli:main"
+
+[dependency-groups]
+dev = [
+    "langgraph-cli[inmem]>=0.4.0",
+    "ruff>=0.6.1",
+]
+
+[tool.ruff]
+# What to check
+lint.select = [
+    "E",    # pycodestyle
+    "F",    # pyflakes
+    "I",    # isort
+    "D",    # pydocstyle
+    "D401", # docstring first line imperative
+    "UP",   # pyupgrade
+]
+
+# Rules to ignore
+lint.ignore = [
+    "T201", # allow print()
+    "UP035", # ignore Self type suggestion
+    "D417",  # don't require param docs
+    "E501",  # ignore line length
+    "D101",  # names are descriptive enough
+    "D103",  # names are descriptive enough
+    "D202",  # ignore extra space after docstring requirement
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D", "UP"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+

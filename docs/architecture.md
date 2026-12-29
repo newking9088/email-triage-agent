@@ -32,7 +32,7 @@ The graph itself is described in the [README](../README.md#how-it-works).
 
 **Keyword search.** No extra service or cost, and easy to inspect. It also returns loosely related sections, so retrieval needs its own evaluation before it is improved.
 
-## Failure behaviour
+## Failure behavior
 
 | Failure | What happens now |
 |---|---|

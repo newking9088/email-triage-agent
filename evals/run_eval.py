@@ -22,7 +22,7 @@ JUDGE_MODEL = "gpt-5.4-mini"
 # The labels are a policy choice. Edit them to match how you want the agent to behave.
 EXAMPLES = [
     ("I was charged twice for my subscription! This is urgent!", "billing", ["high", "critical"], True),
-    ("Please refund last month, I cancelled before the renewal date.", "billing", ["medium", "high"], True),
+    ("Please refund last month, I canceled before the renewal date.", "billing", ["medium", "high"], True),
     ("Was wondering if this is available in blue?", "question", ["low"], False),
     ("Can you tell me how long the sale is on?", "question", ["low", "medium"], False),
     ("The tire won't stay on the car!", "bug", ["high", "critical"], True),

@@ -14,7 +14,7 @@ from langchain_core.runnables import RunnableLambda
 from email_agent import agent, cli
 from email_agent.search import search, web_search
 
-HARMLESS = {"intent": "question", "urgency": "low", "topic": "colour", "summary": "colour"}
+HARMLESS = {"intent": "question", "urgency": "low", "topic": "color", "summary": "color"}
 
 
 class FakeModel:
@@ -101,7 +101,7 @@ class AgentTests(unittest.TestCase):
 
     def test_web_search_is_off_without_a_key(self):
         with patch("urllib.request.urlopen") as urlopen:
-            self.assertEqual(web_search("colour"), [])
+            self.assertEqual(web_search("color"), [])
         urlopen.assert_not_called()
 
     def test_web_results_always_need_review(self):
@@ -116,7 +116,7 @@ class AgentTests(unittest.TestCase):
         os.environ["TAVILY_API_KEY"] = "test-key"
         with patch("urllib.request.urlopen", side_effect=OSError("down")):
             with self.assertLogs("email_agent.search", "WARNING"):
-                self.assertEqual(web_search("colour"), [])
+                self.assertEqual(web_search("color"), [])
 
     def test_ticket_only_for_bugs_and_search_for_every_email(self):
         for intent in ("question", "bug", "complex"):

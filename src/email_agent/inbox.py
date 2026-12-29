@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 class Inbox:
-    """Serialise work per email so a double click or the poller cannot send twice."""
+    """Serialize work per email so a double click or the poller cannot send twice."""
 
     def __init__(self, graph):
         """Wrap a compiled graph that has a checkpointer."""
@@ -59,7 +59,7 @@ class Inbox:
             service.decide(self.graph, email_id, approved, response)
 
     def describe(self, email_id: str) -> dict:
-        """Summarise one email for the review page."""
+        """Summarize one email for the review page."""
         snapshot = self.graph.get_state(service.config(email_id))
         values = snapshot.values
         classification = values.get("classification") or {}
@@ -82,5 +82,5 @@ class Inbox:
         }
 
     def all(self) -> list[dict]:
-        """Summarise every email."""
+        """Summarize every email."""
         return [self.describe(email_id) for email_id in service.email_ids(self.graph)]

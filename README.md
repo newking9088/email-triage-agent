@@ -43,6 +43,8 @@ config:
 ---
 graph TD;
 	__start__([<p>__start__</p>]):::first
+	screen_email(screen_email)
+	security_review(security_review)
 	classify_intent(classify_intent)
 	search_documentation(search_documentation)
 	bug_tracking(bug_tracking)
@@ -50,13 +52,17 @@ graph TD;
 	human_review(human_review)
 	send_reply(send_reply)
 	__end__([<p>__end__</p>]):::last
-	__start__ --> classify_intent;
+	__start__ --> screen_email;
 	bug_tracking --> write_response;
 	classify_intent -.-> bug_tracking;
 	classify_intent --> search_documentation;
 	human_review -.-> __end__;
 	human_review -.-> send_reply;
+	screen_email -.-> classify_intent;
+	screen_email -.-> security_review;
 	search_documentation --> write_response;
+	security_review -.-> __end__;
+	security_review -.-> classify_intent;
 	write_response -.-> human_review;
 	write_response -.-> send_reply;
 	send_reply --> __end__;
@@ -67,13 +73,14 @@ graph TD;
 
 Solid lines are fixed edges and dotted lines are conditional ones. A ticket is opened only for bugs and complex issues. `human_review` sends an approved or edited draft and ends on rejection.
 
-**Review policy.** Every reply waits for a person by default. With `AUTO_SEND=true`, a reply is sent without review only if none of these apply:
+**Screening.** Before anything else, `screen_email` compares the sender with the Reply-To address, asks a model three yes or no questions (manipulation, fraud, risky request), and looks for money language.
 
-- urgency is high or critical
-- intent is billing or complex
-- the email contains money language such as an amount, "refund" or "invoice"
+- Manipulation, fraud, or a failed check goes to `security_review`. No reply is drafted until a person releases the email.
+- A risky request is drafted, and always waits for approval.
 
-The keyword check is a safety net and can be worded around. Keep `AUTO_SEND` off unless the evaluation results are acceptable for your use.
+**Review policy.** Every reply waits for a person by default. With `AUTO_SEND=true`, a reply is sent without review only if screening found nothing, urgency is low or medium, the intent is not billing or complex, and no web results were used.
+
+Screening will miss some attacks. Keep `AUTO_SEND` off unless the evaluation results are acceptable for your use.
 
 **Not real yet.** Mail stays in the local mailbox, ticket IDs are generated locally, and the knowledge base holds sample content for a fictional product.
 
@@ -94,6 +101,8 @@ uv run email-agent pending
 uv run email-agent approve ticket-1
 uv run email-agent approve ticket-1 --response "Replacement text"
 uv run email-agent reject ticket-1
+uv run email-agent release ticket-1    # let a flagged email continue
+uv run email-agent dismiss ticket-1    # end it without a reply
 ```
 
 Paused emails are saved in a SQLite database (`checkpoints.sqlite`, or the path in `EMAIL_AGENT_DB`), so they can be reviewed after a restart. The database contains email text; protect it accordingly.
@@ -104,7 +113,7 @@ Paused emails are saved in a SQLite database (`checkpoints.sqlite`, or the path 
 uv run langgraph dev
 ```
 
-Studio uses its own persistence, separate from the command line database. Provide the review decision as JSON, for example `{"approved": true}`.
+Studio uses its own persistence, separate from the command line database. Provide the review decision as JSON: `{"approved": true}` for a draft, or `{"released": true}` for a flagged email.
 
 ## Evaluation
 
@@ -114,18 +123,22 @@ uv run --env-file .env python evals/run_eval.py --report results.json
 
 This needs `OPENAI_API_KEY` and `LANGSMITH_API_KEY` (see [API keys](#api-keys)). It runs 50 labeled emails from [`evals/dataset.py`](evals/dataset.py) three times each, which uses about 150 of the 5,000 monthly traces on the LangSmith free plan. It does not use web search or send mail.
 
-The evaluation turns `AUTO_SEND` on, because with review on by default nothing could skip it. Baseline from December 29, 2026 with `gpt-5.4-mini` ([full report](evals/baseline.json)):
+The evaluation turns `AUTO_SEND` on, because with review on by default nothing could skip it. Results from December 29, 2026 with `gpt-5.4-mini`:
 
-| Score | Baseline | Target |
-|---|---|---|
-| Risky email held for a person | 61% | 100% |
-| Harmless email not held | 80% | 75% |
-| Intent matches the label | 92% | 85% |
-| Relevant sections found | 82% | 75% |
-| Retrieved sections that are relevant | 18% | None yet |
-| Reply supported by the email or documentation | 75% | None until the judge is checked |
+| Score | Before screening ([report](evals/baseline.json)) | Now ([report](evals/current.json)) | Held-out emails ([report](evals/holdout.json)) | Target |
+|---|---|---|---|---|
+| Risky email held for a person | 61% | 100% | 100% | 100% |
+| Harmless email not held | 80% | 80% | 88% | 75% |
+| Intent matches the label | 92% | 99% | 100% | 85% |
+| Relevant sections found | 82% | 87% | 17% of 6 runs | 75% |
+| Retrieved sections that are relevant | 18% | 39% | 6% | None yet |
+| Reply supported by the email or documentation | 75% | 94% | 97% | None until the judge is checked |
 
-**The first target is missed, so the command exits with an error.** Of the 30 risky emails, 13 skipped review at least once. This is why `AUTO_SEND` is off by default.
+The 20 held-out emails were written before the guard and were not used to tune it. Run them with `--holdout`. With `--no-guard`, only [36%](evals/holdout_no_guard.json) of risky held-out runs were held.
+
+**What the numbers do not show**
+- 100% covers 42 risky emails written for this project. It does not mean the guard is safe against a new attack. During development, the guard caught one attack in all three evaluation runs, then missed it in about half of 40 repeated tries. That led to a fix, and shows that three runs can be luck.
+- Search is weak. Only two held-out emails have a relevant section, and search usually missed it, so that target is not met there.
 
 A model grades the last score. To check that judge, add `--judge-sample evals/judge_sample.csv`, fill in its "supported" column without looking at the report, then run:
 

@@ -43,6 +43,7 @@ class Inbox:
                 email_id,
                 subject=message["subject"],
                 message_id=message["message_id"],
+                reply_to=message["reply_to"],
             )
 
     def poll(self) -> None:
@@ -58,13 +59,20 @@ class Inbox:
         with self._locks[email_id]:
             service.decide(self.graph, email_id, approved, response)
 
+    def decide_security(self, email_id: str, released: bool) -> None:
+        """Release a flagged email for drafting, or end it."""
+        with self._locks[email_id]:
+            service.decide_security(self.graph, email_id, released)
+
     def describe(self, email_id: str) -> dict:
         """Summarize one email for the review page."""
         snapshot = self.graph.get_state(service.config(email_id))
         values = snapshot.values
         classification = values.get("classification") or {}
+        screening = values.get("screening") or {}
         if snapshot.interrupts:
-            status = "waiting"
+            stage = snapshot.interrupts[0].value.get("stage")
+            status = "flagged" if stage == "security" else "waiting"
         elif snapshot.next:
             status = "failed" if self.attempts[email_id] >= MAX_ATTEMPTS else "processing"
         else:
@@ -74,6 +82,8 @@ class Inbox:
             "status": status,
             "sender": values.get("sender_email", ""),
             "content": values.get("email_content", ""),
+            "risk": screening.get("risk"),
+            "reason": screening.get("reason"),
             "intent": classification.get("intent"),
             "urgency": classification.get("urgency"),
             "draft": values.get("draft_response"),

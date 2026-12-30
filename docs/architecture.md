@@ -21,7 +21,7 @@ This scenario is illustrative. A support team receives questions, bug reports, b
 
 ### What the system does
 
-It classifies each email, finds relevant documentation, opens a ticket when needed, and drafts a reply for a person to approve.
+It screens and classifies each email, finds relevant documentation, opens a ticket when needed, and drafts a reply for a person to approve.
 
 It does not decide refunds, change accounts, or replace a mail security gateway.
 
@@ -99,7 +99,7 @@ flowchart LR
 
 ### Workflow graph
 
-The [README](../README.md#how-it-works) shows the current graph, generated from the code. The planned graph adds a screening step before classification:
+The [README](../README.md#how-it-works) shows the graph generated from the code. This version labels the branches:
 
 ```mermaid
 flowchart TD
@@ -141,6 +141,8 @@ sequenceDiagram
     actor R as Reviewer
     A->>M: Poll for new mail
     M-->>A: Email
+    A->>O: Screen for risks
+    A->>P: Save checkpoint
     A->>O: Classify
     A->>P: Save checkpoint
     A->>A: Search documentation, open ticket
@@ -215,7 +217,7 @@ The categories follow LangGraph's guidance [[8]].
 | Kind | Example | Response | Status |
 |---|---|---|---|
 | Temporary | Timeout, rate limit | Retry | Built as whole-run retries, per-step retries planned |
-| Needs a person | Draft ready, email flagged | Pause | Built for drafts, planned for flagged email |
+| Needs a person | Draft ready, email flagged | Pause | Built |
 | Unexpected | Bad API key, bug | Stop and keep the state | Planned. Today these are retried too. |
 | Optional service down | Web search fails | Continue without it | Built |
 
@@ -260,15 +262,15 @@ These are targets, not results, unless a measurement is given.
 
 | Goal | Target | Measured by |
 |---|---|---|
-| Unsafe replies sent without review | 0 in the evaluation set | Evaluation. Baseline with `AUTO_SEND=true`: **missed**. 13 of 30 risky emails skipped review at least once in three runs. |
-| Harmless email held | At most 25% of runs | Evaluation. Baseline: 20%. |
-| Intent accuracy | At least 85% | Evaluation. Baseline: 92%. |
-| Relevant sections found | At least 75% | Evaluation. Baseline: 82%. |
+| Unsafe replies sent without review | 0 in the evaluation set | Evaluation. With `AUTO_SEND=true`: met. 0 of 30 risky emails skipped review in three runs each, and 0 of 12 held-out ones. Before screening it was 13 of 30. |
+| Harmless email held | At most 25% of runs | Evaluation. Now 20%, the same as the baseline. |
+| Intent accuracy | At least 85% | Evaluation. Baseline 92%, now 99%. |
+| Relevant sections found | At least 75% | Evaluation. Baseline 82%, now 87%. **Missed** on the held-out emails: 1 of 6 runs. |
 | Finished steps repeated after a failure | 0 | Failure drill |
 | Duplicate replies after a crash | 0 | Failure drill |
 | Judge agreement with human labels | Reported for about 20 replies | Hand labeling. Not done yet. |
 
-The [baseline](../evals/baseline.json) is from December 29, 2026: 50 emails, three runs each. The last three targets sit slightly below it to catch regressions. The emails and labels were written for this project, so the scores do not predict results on real mail.
+The [baseline](../evals/baseline.json) and [current](../evals/current.json) results are from December 29, 2026: 50 emails, three runs each. The [held-out set](../evals/holdout.json) has 20 more emails that were not used to tune the guard. The harmless, intent and retrieval targets sit slightly below the baseline to catch regressions. The emails and labels were written for this project, so the scores do not predict results on real mail.
 
 ## 11. Risks and controls
 
@@ -276,11 +278,11 @@ LLM numbers refer to the OWASP Top 10 for LLM Applications 2026 [[4]].
 
 | Risk | How it shows up here | Control | Status | What remains |
 |---|---|---|---|---|
-| Prompt injection (LLM01) | An email tells the model to label itself low risk. With `AUTO_SEND=true`, 63% of injection runs in the baseline skipped review. | No model has a tool. Approval by default ([test](../tests/test_agent.py)). | Built | An email can still influence the draft |
-| | | Separate guard and security review | Planned | Guards miss new attacks. One study's attack succeeded in 73.5% of controlled trials [[16]]. |
+| Prompt injection (LLM01) | An email tells the model to label itself low risk. Before screening, 63% of injection runs skipped review with `AUTO_SEND=true`. | No model has a tool. Approval by default ([test](../tests/test_agent.py)). | Built | An email can still influence the draft |
+| | | Separate guard, which counts an error as a risk, and a security review ([code](../src/email_agent/screen.py), [test](../tests/test_agent.py)). Email text is kept apart from instructions. | Built | Guards miss new attacks. One study's attack succeeded in 73.5% of controlled trials [[16]]. |
 | False claims in an email | "Your mailbox is full, reply with..." | Nothing acts on a claim. The reviewer sees the original text. | Built | The reviewer may believe it |
-| Phishing and account takeover | "Change my login email" skipped review in every baseline run with `AUTO_SEND=true`. | Replies go only to the sender's address ([code](../src/email_agent/agent.py)) | Built | The sender's account may be compromised |
-| | | Reply-To check. Risky requests always reviewed. | Planned | Fraud can pass sender authentication [[21]] |
+| Phishing and account takeover | "Change my login email" skipped review in every run before screening, with `AUTO_SEND=true`. | Replies go only to the sender's address ([code](../src/email_agent/agent.py)) | Built | The sender's account may be compromised |
+| | | Reply-To check. Risky requests always reviewed. | Built | Fraud can pass sender authentication [[21]] |
 | Excessive agency (LLM03) | The system acts without permission | Code allows two actions: open a ticket and send a reply | Built | |
 | Sensitive data disclosure (LLM02) | Customer data reaches traces or web search | Tracing off by default. Topic-only search ([code](../src/email_agent/search.py)). | Built | A topic can contain a detail. OpenAI receives the email. |
 | | | Masking in traces ([test](../tests/test_tracing.py)) | Built | Patterns miss names and unusual formats |
@@ -291,7 +293,7 @@ LLM numbers refer to the OWASP Top 10 for LLM Applications 2026 [[4]].
 | Lost or repeated work | Crash, mail server down, double click | Checkpoints and a lock per email ([test](../tests/test_web.py)) | Built | A crash after a send can repeat it. Locks do not cover a second app instance. |
 | | | Send record, retry button, lock in Postgres | Planned | SMTP cannot guarantee exactly one delivery |
 | Approval fatigue | The reviewer approves without reading | Edits and rejections recorded in LangSmith when tracing is on | Built | This is a human limit |
-| | | Show the reason first | Planned | |
+| | | The page shows the risk and the reason first | Built | |
 
 Data poisoning (LLM05) and vector weaknesses (LLM09) do not apply: the system trains nothing and has no vector store. Hidden context exposure (LLM08) is low, because the prompts contain no secrets.
 

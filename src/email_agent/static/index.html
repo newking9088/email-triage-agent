@@ -11,6 +11,7 @@
   input, textarea { font: inherit; box-sizing: border-box; width: 100%; padding: .4rem; margin-bottom: .5rem; }
   button { font: inherit; padding: .35rem .9rem; margin-right: .5rem; }
   pre { white-space: pre-wrap; font: inherit; border-left: 3px solid var(--line); padding-left: .75rem; }
+  .risk { font-weight: 600; }
   .meta { opacity: .7; font-size: .85rem; }
 </style>
 <h1>Email Triage</h1>
@@ -54,10 +55,29 @@ async function post(url, body) {
   }
 }
 
+function action(node, email, label, name, done, body = () => ({})) {
+  const button = element("button", label);
+  button.onclick = async () => {
+    node.querySelectorAll("button").forEach(item => item.disabled = true);
+    try {
+      await post(`/api/emails/${encodeURIComponent(email.id)}/${name}`, body());
+      notice.textContent = done;
+    } catch (error) {
+      notice.textContent = error.message;
+      node.querySelectorAll("button").forEach(item => item.disabled = false);
+    }
+    refresh();
+  };
+  return button;
+}
+
 function card(email) {
   const node = element("article");
   const labels = [email.sender, email.intent, email.urgency, email.status, email.ticket_id];
   node.append(element("div", labels.filter(Boolean).join(" | "), "meta"), element("pre", email.content));
+  if (email.risk && email.risk !== "none") {
+    node.insertBefore(element("p", `Check first: ${email.risk.replace("_", " ")}. ${email.reason || ""}`, "risk"), node.lastChild);
+  }
   if (email.documentation.length) {
     const details = element("details");
     details.append(element("summary", "Documentation used"), element("pre", email.documentation.join("\n\n")));
@@ -69,22 +89,11 @@ function card(email) {
     draft.value = email.draft || "";
     draft.setAttribute("aria-label", "Draft reply");
     node.append(draft);
-    for (const [label, action] of [["Approve and send", "approve"], ["Reject", "reject"]]) {
-      const button = element("button", label);
-      button.onclick = async () => {
-        node.querySelectorAll("button").forEach(item => item.disabled = true);
-        try {
-          await post(`/api/emails/${encodeURIComponent(email.id)}/${action}`,
-                     action === "approve" ? {response: draft.value} : {});
-          notice.textContent = action === "approve" ? "Reply sent." : "Draft rejected.";
-        } catch (error) {
-          notice.textContent = error.message;
-          node.querySelectorAll("button").forEach(item => item.disabled = false);
-        }
-        refresh();
-      };
-      node.append(button);
-    }
+    node.append(action(node, email, "Approve and send", "approve", "Reply sent.", () => ({response: draft.value})));
+    node.append(action(node, email, "Reject", "reject", "Draft rejected."));
+  } else if (email.status === "flagged") {
+    node.append(action(node, email, "Release for drafting", "release", "Released. Review the draft next."));
+    node.append(action(node, email, "Dismiss", "dismiss", "Email dismissed."));
   } else if (email.draft) {
     node.append(element("pre", email.draft));
   }
@@ -98,7 +107,7 @@ async function refresh() {
     const known = cards.get(email.id);
     if (known && known.status === email.status) continue;  // keep a reviewer's edits
     const node = card(email);
-    const list = document.getElementById(email.status === "waiting" ? "waiting" : "others");
+    const list = document.getElementById(["waiting", "flagged"].includes(email.status) ? "waiting" : "others");
     if (known) known.node.remove();
     list.append(node);
     cards.set(email.id, {status: email.status, node});
@@ -109,7 +118,7 @@ document.getElementById("compose").onsubmit = async event => {
   event.preventDefault();
   try {
     await post("/api/emails", Object.fromEntries(new FormData(event.target)));
-    notice.textContent = "Sent. The draft appears below in a few seconds.";
+    notice.textContent = "Sent. It appears below in a few seconds.";
   } catch (error) {
     notice.textContent = error.message;
   }

@@ -47,14 +47,14 @@ def run_config(email_id: str) -> dict:
     }
 
 
-def _send_feedback(run_id: str, decision: str) -> None:
+def _send_feedback(run_id: str, key: str, decision: str, good: bool) -> None:
     try:
         client = langsmith.run_trees.get_cached_client()
         project = client.read_project(project_name=get_tracer_project())
         client.create_feedback(
             run_id=run_id,
-            key="reviewer_decision",
-            score=decision == "approved",
+            key=key,
+            score=good,
             value=decision,
             session_id=project.id,
             extend_trace_retention=False,
@@ -64,15 +64,8 @@ def _send_feedback(run_id: str, decision: str) -> None:
         logger.warning("Could not record the review decision in LangSmith", exc_info=True)
 
 
-def record_decision(snapshot, approved: bool, edited_response: str | None) -> None:
-    """Attach the reviewer's choice to the trace that wrote the draft, without waiting."""
+def record_decision(snapshot, key: str, decision: str, good: bool) -> None:
+    """Attach a person's choice to the trace they judged, without waiting for LangSmith."""
     run_id = (snapshot.metadata or {}).get("trace_run_id")
-    if not run_id or not tracing_is_enabled():
-        return
-    if not approved:
-        decision = "rejected"
-    elif edited_response in (None, snapshot.values.get("draft_response")):
-        decision = "approved"
-    else:
-        decision = "edited"
-    threading.Thread(target=_send_feedback, args=(run_id, decision)).start()
+    if run_id and tracing_is_enabled():
+        threading.Thread(target=_send_feedback, args=(run_id, key, decision, good)).start()

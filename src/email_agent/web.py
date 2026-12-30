@@ -30,7 +30,7 @@ class Approval(BaseModel):
     response: str | None = Field(default=None, min_length=1, max_length=10_000)
 
 
-class Rejection(BaseModel):
+class NoDetails(BaseModel):
     pass
 
 
@@ -96,7 +96,7 @@ def _decide(request: Request, email_id: str, approved: bool, response: str | Non
     inbox = request.app.state.inbox
     try:
         inbox.decide(email_id, approved, response)
-    except ValueError as error:
+    except service.NotWaitingError as error:
         raise HTTPException(409, str(error)) from error
     except (OSError, smtplib.SMTPException) as error:
         raise HTTPException(502, "Approved, but sending failed. It will be retried.") from error
@@ -110,6 +110,30 @@ def approve(email_id: str, approval: Approval, request: Request) -> dict:
 
 
 @app.post("/api/emails/{email_id}/reject")
-def reject(email_id: str, rejection: Rejection, request: Request) -> dict:
+def reject(email_id: str, body: NoDetails, request: Request) -> dict:
     """Discard the draft."""
     return _decide(request, email_id, False, None)
+
+
+def _decide_security(request: Request, email_id: str, released: bool) -> dict:
+    inbox = request.app.state.inbox
+    try:
+        inbox.decide_security(email_id, released)
+    except service.NotWaitingError as error:
+        raise HTTPException(409, str(error)) from error
+    except Exception as error:
+        logger.exception("Could not finish email %s", email_id)
+        raise HTTPException(502, "Released, but drafting failed. It will be retried.") from error
+    return inbox.describe(email_id)
+
+
+@app.post("/api/emails/{email_id}/release")
+def release(email_id: str, body: NoDetails, request: Request) -> dict:
+    """Let a flagged email continue. Its reply still needs approval."""
+    return _decide_security(request, email_id, True)
+
+
+@app.post("/api/emails/{email_id}/dismiss")
+def dismiss(email_id: str, body: NoDetails, request: Request) -> dict:
+    """End a flagged email without a reply."""
+    return _decide_security(request, email_id, False)

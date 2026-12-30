@@ -60,13 +60,37 @@ def pending(graph) -> list[dict]:
     ]
 
 
-def decide(graph, email_id: str, approved: bool, edited_response: str | None = None) -> dict:
-    """Resume a paused email with the reviewer's decision."""
+class NotWaitingError(ValueError):
+    """The email is not waiting for this decision."""
+
+
+def _waiting(graph, email_id: str, stage: str):
+    """Return the paused email, or refuse. A stale page must not approve an unseen draft."""
     snapshot = graph.get_state(config(email_id))
-    if not snapshot.interrupts:
-        raise ValueError(f"Email {email_id!r} is not waiting for review")
+    if not any(item.value.get("stage", "draft") == stage for item in snapshot.interrupts):
+        raise NotWaitingError(f"Email {email_id!r} is not waiting for {stage} review")
+    return snapshot
+
+
+def decide(graph, email_id: str, approved: bool, edited_response: str | None = None) -> dict:
+    """Resume an email whose draft a reviewer approved or rejected."""
+    snapshot = _waiting(graph, email_id, "draft")
     decision: dict = {"approved": approved}
     if edited_response is not None:
         decision["edited_response"] = edited_response
-    tracing.record_decision(snapshot, approved, edited_response)
+    if not approved:
+        outcome = "rejected"
+    elif edited_response in (None, snapshot.values.get("draft_response")):
+        outcome = "approved"
+    else:
+        outcome = "edited"
+    tracing.record_decision(snapshot, "reviewer_decision", outcome, outcome == "approved")
     return graph.invoke(Command(resume=decision), run_config(email_id))
+
+
+def decide_security(graph, email_id: str, released: bool) -> dict:
+    """Resume a flagged email, or end it without a reply."""
+    snapshot = _waiting(graph, email_id, "security")
+    outcome = "released" if released else "dismissed"
+    tracing.record_decision(snapshot, "security_decision", outcome, not released)
+    return graph.invoke(Command(resume={"released": released}), run_config(email_id))

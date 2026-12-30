@@ -309,14 +309,7 @@ Data poisoning (LLM05) and vector weaknesses (LLM09) do not apply: the system tr
 
 ## 12. Glossary and references
 
-| Term | Meaning |
-|---|---|
-| Checkpoint | Saved state of a thread after a step |
-| Grounding | Whether the email or the documentation supports what a reply says |
-| Guard | A separate check that looks for manipulation or risky requests |
-| Interrupt | A pause in the graph that waits for a person |
-| Replay | Running a thread again from an earlier checkpoint |
-| Thread | The saved history of one unit of work |
+See the [glossary](glossary.md).
 
 ### References
 

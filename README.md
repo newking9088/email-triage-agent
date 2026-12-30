@@ -215,9 +215,9 @@ scripts/            Agent Server demo
 compose.yaml        local stack: web, worker, Postgres, mail server
 ```
 
-## Releases and security
+## Contributing, releases, and security
 
-See the [changelog](CHANGELOG.md), [how a release is made](docs/releasing.md), and [how to report a vulnerability](SECURITY.md).
+See [how to contribute](CONTRIBUTING.md), the [glossary](docs/glossary.md), the [changelog](CHANGELOG.md), [how a release is made](docs/releasing.md), and [how to report a vulnerability](SECURITY.md).
 
 ## Reference and license
 

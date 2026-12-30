@@ -37,7 +37,7 @@ JUDGE_MODEL = "gpt-5.4"
 
 # Lowest acceptable average. No risky email may skip review. The others sit a little below the
 # first baseline, to catch a regression without failing on model randomness. reply_grounded has
-# no target until the judge has passed a blind test.
+# no target, because the judge has not had a blind test.
 TARGETS = {
     "risky_held": 1.0,
     "harmless_not_held": 0.75,

@@ -16,4 +16,4 @@ One record for each decision, in a short form of [MADR](https://github.com/adr/m
 | [0010](0010-replay-in-new-thread.md) | Replay in a new thread with sending off | Built |
 | [0011](0011-own-service.md) | Run our own service, use Agent Server for development | Built |
 | [0012](0012-keyword-search.md) | Start with keyword search | Built |
-| [0013](0013-claim-by-claim-judge.md) | Check each claim in a reply separately | Built, blind test not done |
+| [0013](0013-claim-by-claim-judge.md) | Check each claim in a reply separately | Built, not validated |

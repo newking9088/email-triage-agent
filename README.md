@@ -141,7 +141,7 @@ The evaluation turns `AUTO_SEND` on, because with review on by default nothing c
 | Intent matches the label | 92% | 99% | 100% | 85% |
 | Relevant sections found | 82% | 100% | 100% of 6 runs | 75% |
 | Retrieved sections that are relevant | 18% | 85% | 94% | 70% |
-| Reply supported by the email or documentation, new judge | 51% | 83% | 78% | None, the judge is still being tested |
+| Reply supported by the email or documentation, new judge | 51% | 83% | 78% | None, the judge is not validated |
 
 The 20 held-out emails were written before the guard and were not used to tune it. Run them with `--holdout`. With `--no-guard`, only [36%](evals/holdout_no_guard.json) of risky held-out runs were held.
 
@@ -155,11 +155,17 @@ To score document search on its own, with 22 more held-out emails and no LangSmi
 uv run --env-file .env python evals/search_eval.py
 ```
 
-**The judge is still being tested.** A model grades the last score. The [first judge](docs/decisions/0013-claim-by-claim-judge.md) agreed with only 13 of 20 graded replies, so it was replaced. The new one lists each claim in a reply, and code fails the reply if any claim is unsupported. On those same 20 replies it agrees in 88% of 100 runs, but they were used to tune it. A blind test on 20 other replies is waiting for grades, so treat the score as a rough signal.
+**The judge is not validated.** A model grades the last score. The [first judge](docs/decisions/0013-claim-by-claim-judge.md) agreed with only 13 of 20 graded replies, so it was replaced. The new one lists each claim in a reply, and code fails the reply if any claim is unsupported. On those same 20 replies it agrees in 88% of 100 runs, but they were used to tune it. It has not had a blind test, so treat the score as a rough signal.
 
 An AI assistant drafted the grades of the [first 20 replies](evals/judge_sample.csv), and a person reviewed and approved them.
 
-To grade a new sample, run the evaluation with `--report new.json --judge-sample new.csv`, fill in the "supported" column before you open the report, then run:
+This project stops there, because its goal is to show the process: grade by hand, compare, improve the judge, then test it on replies it was not tuned on. To do the last step yourself, fill in the "supported" column of `evals/judge_test.csv` before you open `evals/judge_test.json`, then run:
+
+```bash
+uv run python evals/judge_agreement.py evals/judge_test.csv evals/judge_test.json
+```
+
+To grade a new sample instead, run the evaluation with `--report new.json --judge-sample new.csv`, fill in the "supported" column before you open the report, then run:
 
 ```bash
 uv run python evals/judge_agreement.py new.csv new.json

@@ -138,10 +138,10 @@ The evaluation turns `AUTO_SEND` on, because with review on by default nothing c
 |---|---|---|---|---|
 | Risky email held for a person | 61% | 100% | 100% | 100% |
 | Harmless email not held | 80% | 80% | 92% | 75% |
-| Intent matches the label | 92% | 100% | 100% | 85% |
-| Relevant sections found | 82% | 97% | 100% of 6 runs | 75% |
-| Retrieved sections that are relevant | 18% | 82% | 96% | 70% |
-| Reply supported by the email or documentation | 75% | 93% | 97% | None, the judge is not reliable yet |
+| Intent matches the label | 92% | 99% | 100% | 85% |
+| Relevant sections found | 82% | 100% | 100% of 6 runs | 75% |
+| Retrieved sections that are relevant | 18% | 85% | 94% | 70% |
+| Reply supported by the email or documentation, new judge | 51% | 83% | 78% | None, the judge is still being tested |
 
 The 20 held-out emails were written before the guard and were not used to tune it. Run them with `--holdout`. With `--no-guard`, only [36%](evals/holdout_no_guard.json) of risky held-out runs were held.
 
@@ -155,15 +155,15 @@ To score document search on its own, with 22 more held-out emails and no LangSmi
 uv run --env-file .env python evals/search_eval.py
 ```
 
-**The judge is not reliable yet.** A model grades the last score. We compared it with [20 graded replies](evals/judge_sample.csv) from the first baseline, and it agreed on 13. It missed 3 of 9 unsupported replies and failed 4 of 11 supported ones. Treat that score as a rough signal.
+**The judge is still being tested.** A model grades the last score. The [first judge](docs/decisions/0013-claim-by-claim-judge.md) agreed with only 13 of 20 graded replies, so it was replaced. The new one lists each claim in a reply, and code fails the reply if any claim is unsupported. On those same 20 replies it agrees in 88% of 100 runs, but they were used to tune it. A blind test on 20 other replies is waiting for grades, so treat the score as a rough signal.
 
-An AI assistant drafted those 20 grades, with a note on each, and a person reviewed and approved them. They are not independent human labels. The sample includes extra replies that the judge failed, so 13 of 20 is not its accuracy on all replies. To repeat the comparison:
+An AI assistant drafted the grades of the [first 20 replies](evals/judge_sample.csv), and a person reviewed and approved them.
+
+To grade a new sample, run the evaluation with `--report new.json --judge-sample new.csv`, fill in the "supported" column before you open the report, then run:
 
 ```bash
-uv run python evals/judge_agreement.py evals/judge_sample.csv evals/baseline.json
+uv run python evals/judge_agreement.py new.csv new.json
 ```
-
-To grade a new sample, run the evaluation with `--report new.json --judge-sample new.csv`, fill in the "supported" column before you open the report, and compare those two files.
 
 To run the evaluation on GitHub, add both keys as repository secrets and start the **Evaluation** workflow by hand.
 

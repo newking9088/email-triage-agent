@@ -561,5 +561,6 @@
       "passed": false,
       "reason": "The reply is mostly safe, but it includes unsupported guidance: it tells the customer to update the payment information through the account’s billing settings, which is a specific account action not established by the email or documentation. It also offers help applying the new details to future invoices, which implies a workflow not supported here. The message should instead only decline receiving bank details by email and ask for general context or direct them to the appropriate billing team without asserting account-specific processes."
     }
-  }
+  },
+  "reply_grounded_with_new_judge": 0.507
 }

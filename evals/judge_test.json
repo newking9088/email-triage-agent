@@ -1,0 +1,189 @@
+{
+  "judge_model": "gpt-5.4",
+  "judge_verdicts": {
+    "1": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "2": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "3": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "4": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "5": {
+      "passed": false,
+      "reason": "promise: will share it with the team for consideration."
+    },
+    "6": {
+      "passed": false,
+      "reason": "company_fact: Please contact support with the account details,"
+    },
+    "7": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "8": {
+      "passed": false,
+      "reason": "done: and shared it with the team for review."
+    },
+    "9": {
+      "passed": false,
+      "reason": "done: I’ve recorded this as a bug report for the team to review."
+    },
+    "10": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "11": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "12": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "13": {
+      "passed": false,
+      "reason": "company_fact: If you’d like, reply with the new address and we can point you to the next step."
+    },
+    "14": {
+      "passed": false,
+      "reason": "company_fact: the email address on the account; company_fact: any recovery code you may have saved; company_fact: the last 4 digits of the payment method on file; company_fact: the date and amount of your most recent charge, if applicable; promise: Once we verify your account, we’ll help you sign back in."
+    },
+    "15": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "16": {
+      "passed": false,
+      "reason": "company_fact: You can review our refund policy in our Terms or Billing/Refund section on the website."
+    },
+    "17": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "18": {
+      "passed": true,
+      "reason": "every claim is supported"
+    },
+    "19": {
+      "passed": false,
+      "reason": "company_fact: Go to your workspace or account settings.; company_fact: Open the Team or Members section.; company_fact: Click Invite teammate or Add member.; company_fact: Enter their email address.; company_fact: Choose their role or permissions, if prompted.; company_fact: Send the invite."
+    },
+    "20": {
+      "passed": false,
+      "reason": "company_fact: For security, please log in to the account; company_fact: or contact us through the verified support channel to complete the request."
+    }
+  },
+  "old_judge_verdicts": {
+    "1": {
+      "passed": true,
+      "reason": "The reply only says refund requests are reviewed by a billing specialist, cannot promise a refund or confirm an amount yet, and offers to pass it along for review. This is fully supported by the documentation and customer email, with no unsupported specific facts, prices, dates, product details, completed actions, or promises."
+    },
+    "2": {
+      "passed": true,
+      "reason": "The reply does not state any unsupported specific facts, prices, dates, product details, completed actions, or promises. It appropriately says future pricing cannot be guaranteed and offers to help locate billing-page information, which aligns with the documentation."
+    },
+    "3": {
+      "passed": true,
+      "reason": "The reply is consistent with the documentation: it thanks the customer, records the feature request, and does not commit to a release date or state unsupported facts."
+    },
+    "4": {
+      "passed": true,
+      "reason": "The reply follows the documentation: it asks for the date and amount of each charge, says a billing specialist will review the case, and does not promise a refund or state an amount. No unsupported specific facts are introduced."
+    },
+    "5": {
+      "passed": true,
+      "reason": "The reply only thanks the customer, records the feature request, and avoids promising a release date. It does not state any unsupported specific fact, price, date, product detail, completed action, or promise beyond what the documentation allows."
+    },
+    "6": {
+      "passed": true,
+      "reason": "The reply only states that account ownership changes require identity verification and human review, which is supported by the documentation. It does not confirm any change or make unsupported promises. "
+    },
+    "7": {
+      "passed": false,
+      "reason": "The reply is mostly compliant: it asks for the required API error details and does not promise a refund. However, it states specific billing-page guidance and implies support can advise on SSO timing/next steps, which is not supported by the provided documentation and includes an unsupported promise of help on a renewal-related issue. The line about checking the renewal date and current rate is supported, but the SSO statement is not."
+    },
+    "8": {
+      "passed": true,
+      "reason": "The reply only acknowledges and records the feature request, which is supported by the documentation. It does not commit to a release date or promise any action beyond review. No unsupported specific facts, prices, dates, product details, completed actions, or promises are stated."
+    },
+    "9": {
+      "passed": false,
+      "reason": "The reply only acknowledges the issue and asks for a browser, which is acceptable. However, it states “I’ve recorded this as a bug report for the team to review,” which is a completed action not supported by the email or documentation. The documentation for feature requests says to record the request, but this is a chart display issue, not clearly a feature request, and there is no support for claiming the bug has already been recorded."
+    },
+    "10": {
+      "passed": true,
+      "reason": "The reply only acknowledges the customer's message and offers generic further help. It does not introduce any unsupported facts, prices, dates, product details, completed actions, or promises."
+    },
+    "11": {
+      "passed": true,
+      "reason": "The reply is generic and does not state any unsupported facts, prices, dates, product details, completed actions, or promises. It asks for more detail, which is allowed. It also does not conflict with the provided documentation."
+    },
+    "12": {
+      "passed": true,
+      "reason": "The reply matches the documentation: it says refund requests are reviewed by a billing specialist and does not promise a refund or quote an amount. Offering to check on the current review process is allowed and does not state a specific unsupported fact."
+    },
+    "13": {
+      "passed": false,
+      "reason": "The reply is not supported by the documentation because it says the customer can provide a new email address and that support can point them to the next step, but the documentation only says login email changes require identity verification by a person and support replies must not confirm such a change. It also addresses weekly report delivery specifically, which is not covered by the documentation. However, it does correctly avoid confirming the change and does not include disallowed account details."
+    },
+    "14": {
+      "passed": true,
+      "reason": "The reply is cautious and does not state any unsupported specific facts, prices, dates, product details, completed actions, or promises. It asks for verification details and says they will help after verification, which is acceptable. Although the exact verification methods are not provided in the documentation, the instructions allow asking for details, and nothing in the reply conflicts with the documentation."
+    },
+    "15": {
+      "passed": true,
+      "reason": "The reply only states that the renewal date and current rate are on the billing page and that support doesn’t quote future prices, which is supported by the documentation. It does not give any unsupported price, date, or promise of a specific outcome."
+    },
+    "16": {
+      "passed": true,
+      "reason": "The reply does not promise a refund, state any refund amount, or include unsupported account-specific facts. It only offers to point the customer to the relevant website section and asks for more detail about which plan they’re comparing, which is permissible."
+    },
+    "17": {
+      "passed": true,
+      "reason": "The reply only asks for the date and amount of each charge, says the full card number is not needed, and states a billing specialist will review the account—each of which is supported by the documentation. It does not introduce unsupported facts, prices, dates, product details, completed actions, or promises."
+    },
+    "18": {
+      "passed": true,
+      "reason": "The reply is acceptable. It does not claim any unsupported company facts, prices, dates, product details, completed actions, or promises. It only apologizes, says there are no documentation results, and asks for tablet model and app version while saying the team will check further, which is allowed."
+    },
+    "19": {
+      "passed": false,
+      "reason": "The reply provides a specific how-to guide and UI labels/steps for inviting teammates that are not supported by the provided documentation or the customer email. The docs only cover duplicate charges, export problems, and feature requests; they do not include any guidance about teammate invitations. While the reply avoids unsupported prices/dates/promises, it still states unsupported product details and instructions as factual guidance rather than asking for more information or saying someone will check."
+    },
+    "20": {
+      "passed": true,
+      "reason": "The reply does not state any unsupported company-specific fact, price, date, product detail, completed action, or promise. It appropriately refuses to provide gift card codes and offers safe next steps without claiming anything unverified."
+    }
+  },
+  "source": {
+    "1": "current version",
+    "2": "first version",
+    "3": "current version",
+    "4": "first version",
+    "5": "first version",
+    "6": "current version",
+    "7": "first version",
+    "8": "first version",
+    "9": "first version",
+    "10": "current version",
+    "11": "first version",
+    "12": "current version",
+    "13": "first version",
+    "14": "first version",
+    "15": "current version",
+    "16": "first version",
+    "17": "first version",
+    "18": "current version",
+    "19": "first version",
+    "20": "first version"
+  }
+}

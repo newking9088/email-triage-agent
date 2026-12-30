@@ -4,6 +4,19 @@ Changes you would notice as someone who runs this project. The format follows [K
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
+### Added
+
+- A container image for `linux/amd64` and `linux/arm64`, published to the GitHub Container Registry with each release.
+- Templates for issues and pull requests.
+
+### Changed
+
+- The GitHub Actions workflows use actions that run on Node.js 24.
+
+The evaluation was not rerun: prompts, the model, and retrieval did not change since 0.1.0.
+
 ## [0.1.0] - 2026-12-29
 
 First release. It runs on one machine with fictional email and has not carried real traffic.

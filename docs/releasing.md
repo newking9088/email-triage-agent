@@ -33,6 +33,6 @@ Emails wait in Postgres for approval, sometimes across an upgrade. Before you re
    git push origin vX.Y.Z
    ```
 
-The [release workflow](../.github/workflows/release.yml) then runs CI, checks that the tag is on `main` and matches `pyproject.toml`, and publishes a GitHub release with the changelog section as its notes.
+The [release workflow](../.github/workflows/release.yml) then runs CI, checks that the tag is on `main` and matches `pyproject.toml`, publishes the container image as `ghcr.io/<owner>/email-triage-agent`, tagged `X.Y.Z` and `X.Y`, and publishes a GitHub release with the changelog section as its notes.
 
-If the workflow fails, nothing is published. Fix the cause, delete the tag, and tag again. Do not move or reuse a tag after its release is published: make a new patch release.
+If the workflow fails, no release is published. Fix the cause, delete the tag, and tag again. Do not move or reuse a tag after its release is published: make a new patch release.

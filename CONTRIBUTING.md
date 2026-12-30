@@ -12,6 +12,15 @@ Use fictional email only, in issues, tests, and screenshots. Report security pro
 6. A maintainer merges it, and the branch is deleted.
 7. Changes reach users in a [release](../../releases). See [Releasing](docs/releasing.md).
 
+## Link a pull request to its issue
+
+Put a closing keyword in the pull request description. The issue closes when the change reaches `main`.
+
+- Use `Closes`, `Fixes`, or `Resolves`, followed by the issue number: `Closes #27`.
+- Repeat the keyword for each issue: `Closes #24, closes #25`.
+- For partial work, write `Refs #27`, which links without closing.
+- A keyword in the title does not count.
+
 ## Set up
 
 You need Docker, [uv](https://docs.astral.sh/uv/), and Python 3.11 to 3.13. The [quick start](README.md#quick-start) runs the app, and [Development](README.md#development) runs the checks.

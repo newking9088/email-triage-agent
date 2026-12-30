@@ -126,9 +126,8 @@ def classify_intent(state: EmailAgentState) -> dict:
 def search_documentation(state: EmailAgentState) -> dict:
     """Find knowledge base sections, plus web results when web search is configured."""
     classification = state["classification"]
-    query = " ".join(
-        [classification.get("topic", ""), classification.get("summary", ""), state["email_content"]]
-    )
+    # The model's summary matches the documentation better than the customer's own words do
+    query = " ".join(classification.get(key, "") for key in ("intent", "topic", "summary"))
     # Only the topic goes to the web search provider, not the email itself
     web_results = web_search(classification.get("topic", ""))
     return {"search_results": search(query) + web_results, "used_web": bool(web_results)}

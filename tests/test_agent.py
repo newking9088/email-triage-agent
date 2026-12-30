@@ -186,6 +186,17 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(search("The export button does nothing")[0].startswith("Export problems"))
         self.assertEqual(search("zebra"), [])
 
+    def test_search_ignores_weak_matches(self):
+        # "customer" and "review" appear in many sections, so they say little
+        self.assertEqual(search("A customer asks someone to review the office address"), [])
+        found = search("feature: dark mode. The customer requests a dark mode.")
+        self.assertTrue(found[0].startswith("Feature requests"))
+
+    def test_search_uses_the_summary_and_not_the_email(self):
+        agent.llm.classification = {**HARMLESS, "summary": "Refunds are discussed"}
+        result, _ = self.submit("The export button does nothing")
+        self.assertEqual([text.splitlines()[0] for text in result["search_results"]], ["Refunds"])
+
 
 if __name__ == "__main__":
     unittest.main()

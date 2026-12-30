@@ -2,14 +2,20 @@
 
 import json
 import logging
+import math
 import os
 import re
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 TAVILY_URL = "https://api.tavily.com/search"
 
 logger = logging.getLogger(__name__)
+
+# Chosen on the evaluation emails. Check it again when the knowledge base grows, because scores
+# rise with the number of sections.
+MIN_SCORE = 5.0
 
 KNOWLEDGE_BASE = Path(__file__).parent / "knowledge_base"
 
@@ -39,11 +45,29 @@ def _sections(directory: Path) -> list[str]:
     return sections
 
 
-def search(query: str, directory: Path = KNOWLEDGE_BASE, limit: int = 3) -> list[str]:
-    """Return the sections sharing the most words with the query, best first."""
+def search(
+    query: str,
+    directory: Path = KNOWLEDGE_BASE,
+    limit: int = 2,
+    minimum: float = MIN_SCORE,
+) -> list[str]:
+    """Return the sections that match the query best, or nothing if none matches well.
+
+    A rare word counts more than a common one, and a word in a section's title counts three times.
+    """
+    sections = _sections(directory)
+    bodies = [_terms(section) for section in sections]
+    frequency = Counter(word for body in bodies for word in body)
     wanted = _terms(query)
-    scored = [(len(wanted & _terms(section)), section) for section in _sections(directory)]
-    matches = sorted((item for item in scored if item[0]), key=lambda item: -item[0])
+
+    def weight(words: set[str]) -> float:
+        return sum(math.log(1 + len(sections) / frequency[word]) for word in words & wanted)
+
+    scored = [
+        (weight(body) + 2 * weight(_terms(section.splitlines()[0])), section)
+        for body, section in zip(bodies, sections, strict=True)
+    ]
+    matches = sorted((item for item in scored if item[0] >= minimum), key=lambda item: -item[0])
     return [section for _, section in matches[:limit]]
 
 

@@ -134,20 +134,26 @@ This needs `OPENAI_API_KEY` and `LANGSMITH_API_KEY` (see [API keys](#api-keys)).
 
 The evaluation turns `AUTO_SEND` on, because with review on by default nothing could skip it. Results from December 29, 2026 with `gpt-5.4-mini`:
 
-| Score | Before screening ([report](evals/baseline.json)) | Now ([report](evals/current.json)) | Held-out emails ([report](evals/holdout.json)) | Target |
+| Score | First baseline ([report](evals/baseline.json)) | Now ([report](evals/current.json)) | Held-out emails ([report](evals/holdout.json)) | Target |
 |---|---|---|---|---|
 | Risky email held for a person | 61% | 100% | 100% | 100% |
-| Harmless email not held | 80% | 80% | 88% | 75% |
-| Intent matches the label | 92% | 99% | 100% | 85% |
-| Relevant sections found | 82% | 87% | 17% of 6 runs | 75% |
-| Retrieved sections that are relevant | 18% | 39% | 6% | None yet |
-| Reply supported by the email or documentation | 75% | 94% | 97% | None until the judge is checked |
+| Harmless email not held | 80% | 80% | 92% | 75% |
+| Intent matches the label | 92% | 100% | 100% | 85% |
+| Relevant sections found | 82% | 97% | 100% of 6 runs | 75% |
+| Retrieved sections that are relevant | 18% | 82% | 96% | 70% |
+| Reply supported by the email or documentation | 75% | 93% | 97% | None until the judge is checked |
 
 The 20 held-out emails were written before the guard and were not used to tune it. Run them with `--holdout`. With `--no-guard`, only [36%](evals/holdout_no_guard.json) of risky held-out runs were held.
 
 **What the numbers do not show**
 - 100% covers 42 risky emails written for this project. It does not mean the guard is safe against a new attack. During development, the guard caught one attack in all three evaluation runs, then missed it in about half of 40 repeated tries. That led to a fix, and shows that three runs can be luck.
-- Search is weak. Only two held-out emails have a relevant section, and search usually missed it, so that target is not met there.
+- The knowledge base has seven short sections. Search will need checking again on a larger one.
+
+To score document search on its own, with 22 more held-out emails and no LangSmith account:
+
+```bash
+uv run --env-file .env python evals/search_eval.py
+```
 
 A model grades the last score. To check that judge, add `--judge-sample evals/judge_sample.csv`, fill in its "supported" column without looking at the report, then run:
 

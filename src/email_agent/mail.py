@@ -45,6 +45,7 @@ def read(message_id: str) -> dict:
     return {
         "email_id": message_id,
         "sender_email": message["From"]["Address"],
+        "reply_to": next((a["Address"] for a in message.get("ReplyTo") or []), None),
         "subject": message.get("Subject", ""),
         "body": message.get("Text", ""),
         "message_id": message.get("MessageID", ""),

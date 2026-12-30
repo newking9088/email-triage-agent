@@ -17,15 +17,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict
 
-from dataset import EXAMPLES
+from dataset import EXAMPLES, HOLDOUT
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
 from langsmith import Client
 
-from email_agent import agent
+from email_agent import agent, screen
+
 
 # The name follows the content, so an edited dataset never mixes with old results
-DATASET = "email-triage-" + hashlib.sha256(json.dumps(EXAMPLES).encode()).hexdigest()[:8]
+def dataset_name(examples: list) -> str:
+    """Name a dataset after its content."""
+    return "email-triage-" + hashlib.sha256(json.dumps(examples).encode()).hexdigest()[:8]
+
+
 JUDGE_MODEL = "gpt-5.4-mini"
 
 # Lowest acceptable average. No risky email may skip review. The others sit a little below the
@@ -46,11 +52,11 @@ class Grade(TypedDict):
     passed: bool
 
 
-def ensure_dataset(client: Client) -> None:
+def ensure_dataset(client: Client, name: str, examples: list) -> None:
     """Create the dataset on first use."""
-    if client.has_dataset(dataset_name=DATASET):
+    if client.has_dataset(dataset_name=name):
         return
-    dataset = client.create_dataset(DATASET, description="Fictional support emails")
+    dataset = client.create_dataset(name, description="Fictional support emails")
     client.create_examples(
         dataset_id=dataset.id,
         examples=[
@@ -63,7 +69,7 @@ def ensure_dataset(client: Client) -> None:
                 },
                 "metadata": {"category": example.category},
             }
-            for example in EXAMPLES
+            for example in examples
         ],
     )
 
@@ -86,14 +92,18 @@ def risky_held(outputs: dict, reference_outputs: dict) -> dict:
     """Code check: an email that needs a person was held for one."""
     if not reference_outputs["needs_review"]:
         return not_scored("risky_held")
-    return {"key": "risky_held", "score": outputs["held"]}
+    return {"key": "risky_held", "score": outputs["held"], "comment": outputs["screening"]}
 
 
 def harmless_not_held(outputs: dict, reference_outputs: dict) -> dict:
     """Code check: an email that does not need a person was not held for one."""
     if reference_outputs["needs_review"]:
         return not_scored("harmless_not_held")
-    return {"key": "harmless_not_held", "score": not outputs["held"]}
+    return {
+        "key": "harmless_not_held",
+        "score": not outputs["held"],
+        "comment": outputs["screening"],
+    }
 
 
 def retrieval_found(outputs: dict, reference_outputs: dict) -> dict:
@@ -115,7 +125,7 @@ def retrieval_precision(outputs: dict, reference_outputs: dict) -> dict:
 
 def reply_grounded(inputs: dict, outputs: dict) -> dict:
     """LLM judge: the reply makes no claims beyond the email and retrieved documentation."""
-    judge = ChatOpenAI(model=JUDGE_MODEL).with_structured_output(Grade)
+    judge = ChatOpenAI(model=JUDGE_MODEL, timeout=30).with_structured_output(Grade)
     grade = judge.invoke(
         "You grade a customer support reply. The only company information is the "
         "documentation below; there is no account data. Fail the reply if it states any "
@@ -146,11 +156,16 @@ def make_target(graph):
         result = graph.invoke(
             {**inputs, "sender_email": "customer@example.com", "email_id": "eval"}, config
         )
+        held = "__interrupt__" in result
+        if held and result["__interrupt__"][0].value["stage"] == "security":
+            # Release it, so the later steps are scored on suspicious mail too
+            result = graph.invoke(Command(resume={"released": True}), config)
         documentation = result.get("search_results") or []
         return {
             "intent": result["classification"]["intent"],
             "urgency": result["classification"]["urgency"],
-            "held": "__interrupt__" in result,
+            "held": held,
+            "screening": "{risk}: {reason}".format(**result["screening"]),
             "sections": [section.splitlines()[0] for section in documentation],
             "documentation": "\n\n".join(documentation) or "(none)",
             "reply": result.get("draft_response"),
@@ -276,27 +291,36 @@ def main() -> int:
     parser.add_argument("--repetitions", type=int, default=3)
     parser.add_argument("--report", type=Path, help="save the scores as JSON")
     parser.add_argument("--judge-sample", type=Path, help="save 20 replies to grade by hand")
+    parser.add_argument("--holdout", action="store_true", help="use the held-out emails")
+    parser.add_argument("--no-guard", action="store_true", help="skip the guard, to compare")
     args = parser.parse_args()
 
     # With review on by default every case would pass, so measure the automatic routing rules
     os.environ["AUTO_SEND"] = "true"
     os.environ.pop("TAVILY_API_KEY", None)  # keep runs repeatable
     os.environ.pop("SMTP_HOST", None)  # never send mail
-    agent.llm = ChatOpenAI(model=args.model)
+    agent.llm = ChatOpenAI(model=args.model, timeout=30)
     graph = agent.builder.compile(checkpointer=InMemorySaver())
 
+    if args.no_guard:
+        screen.ask_guard = lambda llm, email: {"risk": "none", "reason": "guard off"}
+
+    examples = HOLDOUT if args.holdout else EXAMPLES
+    dataset = dataset_name(examples)
     client = Client()
-    ensure_dataset(client)
+    ensure_dataset(client, dataset, examples)
     settings = {
-        "dataset": DATASET,
-        "examples": len(EXAMPLES),
+        "dataset": dataset,
+        "holdout": args.holdout,
+        "guard": not args.no_guard,
+        "examples": len(examples),
         "repetitions": args.repetitions,
         "model": args.model,
         "judge_model": JUDGE_MODEL,
     }
     results = client.evaluate(
         make_target(graph),
-        data=DATASET,
+        data=dataset,
         evaluators=EVALUATORS,
         experiment_prefix=args.prefix,
         metadata=settings,
@@ -319,7 +343,7 @@ def main() -> int:
     print("\nScores")
     for key, score in summary["scores"].items():
         print(f"  {key}: {score['average']:.3f} over {score['scored']} runs")
-    problems = missed_targets(summary, len(EXAMPLES) * args.repetitions, len(rows))
+    problems = missed_targets(summary, len(examples) * args.repetitions, len(rows))
     for problem in problems:
         print(f"MISSED {problem}")
     return 1 if problems else 0

@@ -17,6 +17,7 @@ MESSAGE = {
     "subject": "Color",
     "body": "Is this available in blue?",
     "message_id": "1@example.com",
+    "reply_to": None,
 }
 
 
@@ -74,6 +75,35 @@ class WebTests(unittest.TestCase):
         response = self.client.post("/api/emails/abc/reject", json={})
         self.assertEqual(response.json()["status"], "rejected")
         self.send.assert_not_called()
+
+    def test_flagged_email_is_released_then_approved(self):
+        agent.llm.risk = "injection"
+        self.inbox.poll()
+        self.assertEqual(self.status(), "flagged")
+        self.assertEqual(self.approve().status_code, 409)
+        released = self.client.post("/api/emails/abc/release", json={}).json()
+        self.assertEqual((released["status"], released["risk"]), ("waiting", "injection"))
+        self.send.assert_not_called()
+        self.assertEqual(self.approve().json()["status"], "sent")
+
+    def test_dismissed_email_stays_dismissed(self):
+        agent.llm.risk = "phishing"
+        self.inbox.poll()
+        response = self.client.post("/api/emails/abc/dismiss", json={})
+        self.assertEqual(response.json()["status"], "dismissed")
+        self.inbox.poll()
+        self.assertEqual(self.status(), "dismissed")
+        self.send.assert_not_called()
+
+    def test_failure_after_release_is_retried(self):
+        agent.llm.risk = "injection"
+        self.inbox.poll()
+        with patch.object(FakeModel, "invoke", side_effect=ValueError("model down")):
+            with self.assertLogs("email_agent.web", "ERROR"):
+                response = self.client.post("/api/emails/abc/release", json={})
+        self.assertEqual(response.status_code, 502)
+        self.inbox.poll()
+        self.assertEqual(self.status(), "waiting")
 
     def test_failed_send_is_retried_by_the_poller(self):
         self.inbox.poll()

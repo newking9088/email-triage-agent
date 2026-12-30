@@ -17,7 +17,7 @@ Answer these before building an agent. The answers below are for this project.
 7. **For each step, which errors are retried, which need a person, and which stop the run?**
    See [Errors](architecture.md#errors) and [0008](decisions/0008-custom-retry-rule.md).
 8. **What does good mean, which error is worst, and what score blocks a release?**
-   The worst error is a risky reply sent without review. The target is zero in the evaluation set. The evaluation exits with an error when a target is missed, and today that target is. It is started by hand, so it does not block a merge. See [Quality targets](architecture.md#10-quality-targets).
+   The worst error is a risky reply sent without review. The target is zero in the evaluation set. The target is met today. The evaluation exits with an error when a target is missed. It is started by hand, so it does not block a merge. See [Quality targets](architecture.md#10-quality-targets).
 9. **How do you find out why one email went wrong last Tuesday?**
    Open its thread in Postgres or its LangSmith trace. Replay from any step is planned ([0010](decisions/0010-replay-in-new-thread.md)).
 10. **What data leaves the system, and how long is it kept?**

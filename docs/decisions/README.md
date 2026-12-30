@@ -8,7 +8,7 @@ One record for each decision, in a short form of [MADR](https://github.com/adr/m
 | [0002](0002-langgraph.md) | Build on LangGraph | Built |
 | [0003](0003-one-email-one-thread.md) | Make each email one thread | Built |
 | [0004](0004-human-approval-by-default.md) | Require human approval by default | Built |
-| [0005](0005-separate-guard.md) | Screen email with a separate guard | Planned |
+| [0005](0005-separate-guard.md) | Screen email with a separate guard | Built |
 | [0006](0006-postgres.md) | Store all state in Postgres | Built for checkpoints, planned for status and sends |
 | [0007](0007-synchronous-checkpoints.md) | Save each checkpoint before the next step | Planned |
 | [0008](0008-custom-retry-rule.md) | Define our own retry rule | Planned |

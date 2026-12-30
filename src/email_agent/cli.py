@@ -6,7 +6,7 @@ import uuid
 
 from dotenv import find_dotenv, load_dotenv
 
-from email_agent.service import decide, open_graph, pending, submit
+from email_agent.service import decide, decide_security, open_graph, pending, submit
 
 DEFAULT_DATABASE = "checkpoints.sqlite"
 
@@ -30,7 +30,27 @@ def build_parser() -> argparse.ArgumentParser:
 
     reject = commands.add_parser("reject", help="discard a draft and handle the email yourself")
     reject.add_argument("email_id")
+
+    for name, summary in (
+        ("release", "let a flagged email continue"),
+        ("dismiss", "end a flagged email without a reply"),
+    ):
+        commands.add_parser(name, help=summary).add_argument("email_id")
     return parser
+
+
+def _describe(request: dict) -> str:
+    """Show what a waiting email needs."""
+    if request.get("stage") == "security":
+        return (
+            f"{request['email_id']}  flagged: {request['risk']}. {request['reason']}\n"
+            f"Email: {request['original_email']}\n"
+        )
+    return (
+        f"{request['email_id']}  {request['intent']}/{request['urgency']}\n"
+        f"Email: {request['original_email']}\n"
+        f"Draft: {request['draft_response']}\n"
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -48,14 +68,13 @@ def main(argv: list[str] | None = None) -> None:
                 email_id = args.id or uuid.uuid4().hex[:8]
                 result = submit(graph, args.text, args.sender, email_id)
                 if "__interrupt__" in result:
-                    print(f"{email_id} is waiting for review.\n\n{result['draft_response']}")
+                    print(_describe(result["__interrupt__"][0].value))
             elif args.command == "pending":
                 for request in pending(graph):
-                    print(
-                        f"{request['email_id']}  {request['intent']}/{request['urgency']}\n"
-                        f"Email: {request['original_email']}\n"
-                        f"Draft: {request['draft_response']}\n"
-                    )
+                    print(_describe(request))
+            elif args.command in ("release", "dismiss"):
+                decide_security(graph, args.email_id, args.command == "release")
+                print(f"{args.email_id} {'released' if args.command == 'release' else 'dismissed'}.")
             else:
                 approved = args.command == "approve"
                 decide(graph, args.email_id, approved, getattr(args, "response", None))

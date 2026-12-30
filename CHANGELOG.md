@@ -4,6 +4,10 @@ Changes you would notice as someone who runs this project. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- A contributing guide and a glossary.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added

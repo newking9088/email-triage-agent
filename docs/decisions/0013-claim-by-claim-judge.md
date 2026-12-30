@@ -1,6 +1,6 @@
 # 0013: Check each claim in a reply separately
 
-Status: Accepted. Built, blind test not done.
+Status: Accepted. Built, not validated.
 
 ## Context
 
@@ -34,7 +34,7 @@ These replies were used to tune the judge, so 88% is an optimistic number.
 - Scores from the two judges cannot be compared. The first baseline scored 75% with the old judge and 51% with the new one.
 - The result depends on the wording of the prompt. One sentence about channels and processes moved the current score from 97% to 83%.
 - The judge leans strict: on the 20 replies, 11 of its 12 errors were supported replies that it failed.
-- The next step is a blind test on [20 other replies](../../evals/judge_test.csv). Up to half of them were chosen because one of the judges failed them.
+- Before relying on this score, run a blind test. [20 other replies](../../evals/judge_test.csv) are ready to grade. This project leaves that step to the reader. Up to half of them were chosen because one of the judges failed them.
 
 ## References
 

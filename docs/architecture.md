@@ -60,6 +60,7 @@ flowchart LR
     S -->|email text| O["OpenAI<br/>[external]"]
     S -.->|traces, optional| L["LangSmith<br/>[external]"]
     S -.->|email topic, optional| T["Tavily<br/>[external]"]
+    S -.->|telemetry without email text, optional| G["OpenTelemetry backend<br/>[external]"]
 ```
 
 Dotted lines are off by default. When LangSmith tracing is on, it receives masked email text.
@@ -224,6 +225,7 @@ The categories follow LangGraph's guidance [[8]].
 
 - Tracing is off by default. **Built**
 - Web search receives the topic only. **Built**
+- OpenTelemetry data holds no email text. **Built**
 - Traces from the app are masked before they leave the machine [[9]]. **Built**. Patterns cover email addresses, phone, card and US Social Security numbers, but not names. LangGraph Studio traces are not masked.
 
 ### Evaluation
@@ -234,7 +236,10 @@ A model grades grounding. A judge needs a comparison with human labels before it
 
 ### Observability
 
-LangSmith traces each run when enabled. Each trace carries the email ID, model and application version. The reviewer's choice is saved as feedback on the trace that wrote the draft ([code](../src/email_agent/tracing.py)).
+Two paths, each off until configured. **Built**
+
+- LangSmith traces each run with masked email text. Each trace carries the email ID, model and application version. The reviewer's choice is saved as feedback on the trace that wrote the draft ([code](../src/email_agent/tracing.py)).
+- OpenTelemetry sends traces, metrics and logs without email text to any OTLP backend ([code](../src/email_agent/telemetry.py), [test](../tests/test_telemetry.py)). [OpenTelemetry and LangSmith](opentelemetry.md) compares the two.
 
 ## 9. Decisions
 

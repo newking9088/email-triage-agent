@@ -1,6 +1,6 @@
 # 0011: Run our own service, use Agent Server for development
 
-Status: Accepted. Built, with an Agent Server demo planned.
+Status: Accepted. Built.
 
 ## Context
 
@@ -14,7 +14,7 @@ The workflow needs an API and a review page that any reader can run at no cost b
 
 ## Decision
 
-FastAPI serves the application. `langgraph dev` runs the same graph in Agent Server for debugging in Studio.
+FastAPI serves the application. `langgraph dev` runs the same graph in Agent Server for debugging in Studio. A [script](../../scripts/agent_server_demo.py) shows its API.
 
 ## Consequences
 

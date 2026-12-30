@@ -7,6 +7,7 @@ RUN uv sync --locked --no-dev --no-editable
 
 RUN useradd --create-home app
 USER app
+ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 8000
-CMD ["/app/.venv/bin/uvicorn", "email_agent.web:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "email_agent.web:app", "--host", "0.0.0.0", "--port", "8000"]

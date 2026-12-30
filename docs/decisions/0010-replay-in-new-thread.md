@@ -1,6 +1,6 @@
 # 0010: Replay in a new thread with sending off
 
-Status: Accepted. Planned.
+Status: Accepted. Built.
 
 ## Context
 
@@ -14,11 +14,13 @@ Engineers need to rerun a real failure with a changed prompt. Replaying from a c
 
 ## Decision
 
-A script copies the state saved before a chosen step into a new thread and runs from there without sending.
+A [command](../../src/email_agent/replay.py) copies the state saved before a chosen step into a new thread and runs from there without sending.
 
 ## Consequences
 
 - The original record does not change.
+- The run stops before `send_reply`, even when `AUTO_SEND` would have skipped review.
+- Replays stay in Postgres until deleted. They do not appear on the review page.
 - Replay shows what the workflow does now, not exactly what it did then.
 
 ## References

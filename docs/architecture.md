@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | In progress. Each control is marked **Built** or **Planned**. |
+| Status | Every control described here is built, except those listed under [Accepted for now](#11-risks-and-controls) and [Deployment](#7-deployment). |
 | Scope | A reference system that runs on one machine. It has not carried real traffic. |
 | Structure | arc42 template [[1]], C4 context and container diagrams [[2]], decision records [[3]] |
 | Related | [Decision records](decisions/README.md), [design questions](design-questions.md) |
@@ -82,7 +82,7 @@ flowchart LR
     W -->|approved reply| M
     W <--> P[("Postgres<br/>[checkpoints, jobs, sends]")]
     W --> O["OpenAI"]
-    V["Web<br/>[FastAPI]<br/>review and retry"] <--> P
+    V["Web<br/>[FastAPI]<br/>review, retry, history"] <--> P
     B["Reviewer's browser"] --> V
 ```
 
@@ -187,7 +187,11 @@ sequenceDiagram
     end
 ```
 
-Drills for each of these run as [tests](../tests/test_reliability.py) against a real Postgres.
+Drills for each of these run as [tests](../tests/test_reliability.py) against a real Postgres. [Failure drills](failure-drills.md) shows how to try them by hand.
+
+### Replay (Built)
+
+Replay copies the state saved before a chosen step into a new thread and runs from there. It stops before sending, and the original thread does not change ([test](../tests/test_replay.py)).
 
 ## 7. Deployment
 

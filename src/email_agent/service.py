@@ -106,6 +106,26 @@ def retry(email_id: str) -> None:
         raise NotWaitingError(f"Email {email_id!r} has not failed")
 
 
+def _outcome(task) -> str:
+    """Say how a step ended. The error text can hold private data, so only its type is shown."""
+    if task.result is not None:
+        return "finished after an error" if task.error else "finished"
+    if task.error:
+        return f"failed: {str(task.error).split('(')[0]}"
+    return "waiting for a person" if task.interrupts else "not finished"
+
+
+def history(graph, email_id: str) -> list[dict]:
+    """List the steps an email went through, oldest first."""
+    snapshots = list(graph.get_state_history(config(email_id)))[::-1]
+    return [
+        {"time": snapshot.created_at, "step": task.name, "outcome": _outcome(task)}
+        for snapshot in snapshots
+        for task in snapshot.tasks
+        if not task.name.startswith("__")
+    ]
+
+
 def describe(graph, job: dict) -> dict:
     """Summarize one email for the review page."""
     snapshot = graph.get_state(config(job["email_id"]))

@@ -8,6 +8,14 @@ Changes you would notice as someone who runs this project. The format follows [K
 
 - A contributing guide, a glossary, and a description of how the repository is run.
 
+## [0.1.2] - 2026-12-29
+
+### Security
+
+- Upgraded dependencies with published security advisories, including `anyio`, `certifi`, `urllib3`, and `langgraph-sdk` in the container image. `orjson`, which had no fixed version, is no longer installed. ([#27](../../issues/27))
+
+LangGraph moved from 1.2 to 1.3 and LangSmith from 0.16 to 0.18. An email paused before the upgrade resumed and was sent. The evaluation was not rerun.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added

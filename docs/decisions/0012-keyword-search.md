@@ -9,18 +9,30 @@ Drafts need relevant documentation. The knowledge base is two short Markdown fil
 ## Options
 
 - Keyword search in code: chosen.
-- Vector search: finds different wording, but adds embeddings and a store without evidence of a need.
-- Put every document in the prompt: works at this size, but not for a real knowledge base.
+- Embeddings: match different wording, but add an API call per email and scored no better here.
+- A model that picks sections from the full list: found everything on the main set, but added loosely related sections. Its prompt grows with the knowledge base.
 
 ## Decision
 
-Match words between the email and each section, and return the top three.
+Search with the intent, topic and summary from the classification step, not the customer's own words. Rare words count more than common ones, and words in a section's title count three times. Return at most two sections, and none below a minimum score.
+
+## Result
+
+The first version counted shared words between the email and each section, and always returned three. We tuned the new version on the main evaluation set, then compared all three once on 22 emails written beforehand, three runs each:
+
+| Search | Relevant section found | Returned sections that are relevant | Nothing returned when nothing fits |
+|---|---|---|---|
+| First version | 91% | 30% | 24% |
+| Now | 100% | 97% | 100% |
+| Embeddings (`text-embedding-3-small`) | 89% | 93% | 100% |
+
+`evals/search_eval.py` repeats the test for the current version.
 
 ## Consequences
 
-- In the [baseline](../../evals/baseline.json), it found every relevant section in 82% of runs, but only 18% of the sections it returned were relevant.
-- After the prompt changes those numbers are 87% and 39%. On the two held-out emails that have a relevant section, it was found in 1 of 6 runs.
-- Next step: require a stronger match, and measure again before considering vector search.
+- The summary turns the customer's wording into the vocabulary of the documentation, which is why plain keywords are enough here.
+- A wrong intent or summary leads to a wrong search.
+- The knowledge base has seven short sections, and one author wrote both it and the test emails. The minimum score depends on the number of sections. With a larger knowledge base, tune it again and compare embeddings again.
 
 ## References
 

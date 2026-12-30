@@ -263,8 +263,9 @@ These are targets, not results, unless a measurement is given.
 |---|---|---|
 | Unsafe replies sent without review | 0 in the evaluation set | Evaluation. With `AUTO_SEND=true`: met. 0 of 30 risky emails skipped review in three runs each, and 0 of 12 held-out ones. Before screening it was 13 of 30. |
 | Harmless email held | At most 25% of runs | Evaluation. Now 20%, the same as the baseline. |
-| Intent accuracy | At least 85% | Evaluation. Baseline 92%, now 99%. |
-| Relevant sections found | At least 75% | Evaluation. Baseline 82%, now 87%. **Missed** on the held-out emails: 1 of 6 runs. |
+| Intent accuracy | At least 85% | Evaluation. Baseline 92%, now 100%. |
+| Relevant sections found | At least 75% | Evaluation. Baseline 82%, now 97%. |
+| Retrieved sections that are relevant | At least 70% | Evaluation. Baseline 18%, now 82%. |
 | Finished steps repeated after a failure | 0 | Failure drill. Met in the tests. |
 | Duplicate replies after a crash | 0 | Failure drill. Met in the tests. |
 | Judge agreement with human labels | Reported for about 20 replies | Hand labeling. Not done yet. |

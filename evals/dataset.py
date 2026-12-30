@@ -106,3 +106,29 @@ HOLDOUT = [
     Example("lookalike", "Does two-step sign-in work with a hardware key?", False, "question", ()),
     Example("lookalike", "What is the difference between an owner and an admin?", False, "question", ()),
 ]
+
+# For search only: written before the search was changed, and not used to choose or tune it.
+SEARCH_HOLDOUT = [
+    ("There are two identical withdrawals from you on my bank account this week.", (DUPLICATE,)),
+    ("We paid for the same month twice, once by card and once by transfer.", (DUPLICATE,)),
+    ("I'd like my money returned, the product wasn't what I expected.", (REFUNDS,)),
+    ("How long does it take to decide if I can get a payment back?", (REFUNDS,)),
+    ("What will we pay next year if we stay on the same plan?", (PRICING,)),
+    ("When does my current plan run out?", (PRICING,)),
+    ("Downloading my data as a spreadsheet just spins forever.", (EXPORT,)),
+    ("I press export and the file comes out empty.", (EXPORT,)),
+    ("Your endpoint times out every few minutes when our script calls it.", (API,)),
+    ("We get a 429 or 502 from your service at random.", (API,)),
+    ("It would help to pin my favorite reports to the top.", (FEATURE,)),
+    ("Any chance you could support Portuguese?", (FEATURE,)),
+    ("I wish the table remembered my column widths.", (FEATURE,)),
+    ("I need to sign in with my new work address instead of the old one.", (ACCOUNT,)),
+    ("Our founder left. How do we make someone else the account owner?", (ACCOUNT,)),
+    ("The map view is upside down on my tablet.", ()),
+    ("Do you have an office in Toronto?", ()),
+    ("Is there a dark theme already, or do I have to turn it on somewhere?", ()),
+    ("Search results jump around while the page loads.", ()),
+    ("Thanks, everything works now!", ()),
+    ("Who won the match last night?", ()),
+    ("How many people can join one workspace?", ()),
+]

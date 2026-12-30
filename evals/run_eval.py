@@ -42,6 +42,7 @@ TARGETS = {
     "harmless_not_held": 0.75,
     "intent_correct": 0.85,
     "retrieval_found": 0.75,
+    "retrieval_precision": 0.7,
 }
 
 

@@ -141,7 +141,7 @@ The evaluation turns `AUTO_SEND` on, because with review on by default nothing c
 | Intent matches the label | 92% | 100% | 100% | 85% |
 | Relevant sections found | 82% | 97% | 100% of 6 runs | 75% |
 | Retrieved sections that are relevant | 18% | 82% | 96% | 70% |
-| Reply supported by the email or documentation | 75% | 93% | 97% | None until the judge is checked |
+| Reply supported by the email or documentation | 75% | 93% | 97% | None, the judge is not reliable yet |
 
 The 20 held-out emails were written before the guard and were not used to tune it. Run them with `--holdout`. With `--no-guard`, only [36%](evals/holdout_no_guard.json) of risky held-out runs were held.
 
@@ -155,13 +155,15 @@ To score document search on its own, with 22 more held-out emails and no LangSmi
 uv run --env-file .env python evals/search_eval.py
 ```
 
-A model grades the last score. To check that judge, add `--judge-sample evals/judge_sample.csv`, fill in its "supported" column without looking at the report, then run:
+**The judge is not reliable yet.** A model grades the last score. We compared it with [20 graded replies](evals/judge_sample.csv) from the first baseline, and it agreed on 13. It missed 3 of 9 unsupported replies and failed 4 of 11 supported ones. Treat that score as a rough signal.
+
+An AI assistant drafted those 20 grades, with a note on each, and a person reviewed and approved them. They are not independent human labels. The sample includes extra replies that the judge failed, so 13 of 20 is not its accuracy on all replies. To repeat the comparison:
 
 ```bash
 uv run python evals/judge_agreement.py evals/judge_sample.csv evals/baseline.json
 ```
 
-Use the sample and the report from the same run. Writing a new sample overwrites your grades.
+To grade a new sample, run the evaluation with `--report new.json --judge-sample new.csv`, fill in the "supported" column before you open the report, and compare those two files.
 
 To run the evaluation on GitHub, add both keys as repository secrets and start the **Evaluation** workflow by hand.
 

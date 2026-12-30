@@ -230,7 +230,7 @@ The categories follow LangGraph's guidance [[8]].
 
 The evaluation runs 50 labeled emails three times each and scores review routing, intent, retrieval and grounding. The emails cover ordinary mail, risky requests, injection, phishing, and harmless mail that looks risky. It exits with an error when a run fails or a target is missed.
 
-A model grades grounding. That judge has not been compared with human labels yet, which is needed before its score can be trusted [[10]]. Until then, grounding is reported but has no target.
+A model grades grounding. A judge needs a comparison with human labels before its score can be trusted [[10]]. This one agreed with 13 of 20 [grades](../evals/judge_sample.csv) that an AI assistant drafted and a person approved. That is too low, so grounding is reported but has no target.
 
 ### Observability
 
@@ -268,7 +268,7 @@ These are targets, not results, unless a measurement is given.
 | Retrieved sections that are relevant | At least 70% | Evaluation. Baseline 18%, now 82%. |
 | Finished steps repeated after a failure | 0 | Failure drill. Met in the tests. |
 | Duplicate replies after a crash | 0 | Failure drill. Met in the tests. |
-| Judge agreement with human labels | Reported for about 20 replies | Hand labeling. Not done yet. |
+| Judge agreement with human labels | Reported for 20 replies | 13 of 20. The grades were drafted by an AI assistant and approved by a person. |
 
 The [baseline](../evals/baseline.json) and [current](../evals/current.json) results are from December 29, 2026: 50 emails, three runs each. The [held-out set](../evals/holdout.json) has 20 more emails that were not used to tune the guard. The harmless, intent and retrieval targets sit slightly below the baseline to catch regressions. The emails and labels were written for this project, so the scores do not predict results on real mail.
 
@@ -286,7 +286,7 @@ LLM numbers refer to the OWASP Top 10 for LLM Applications 2026 [[4]].
 | Excessive agency (LLM03) | The system acts without permission | Code allows two actions: open a ticket and send a reply | Built | |
 | Sensitive data disclosure (LLM02) | Customer data reaches traces or web search | Tracing off by default. Topic-only search ([code](../src/email_agent/search.py)). | Built | A topic can contain a detail. OpenAI receives the email. |
 | | | Masking in traces ([test](../tests/test_tracing.py)) | Built | Patterns miss names and unusual formats |
-| Misinformation (LLM07) | A reply invents a policy or price | Documentation in the prompt, grounding check in the [evaluation](../evals/run_eval.py), approval | Built | The judge can be wrong |
+| Misinformation (LLM07) | A reply invents a policy or price | Documentation in the prompt, grounding check in the [evaluation](../evals/run_eval.py), approval | Built | The judge missed 3 of 9 unsupported replies in a graded sample |
 | Improper output handling (LLM10) | Model text runs as code in the browser | The [review page](../src/email_agent/static/index.html) inserts text, never HTML | Built | |
 | Unbounded consumption (LLM06) | Retries or a flood of mail raise cost | Length limit and at most three attempts ([code](../src/email_agent/worker.py)) | Built | No limit per sender |
 | Supply chain (LLM04) | A bad dependency or a changed model | Locked dependencies | Built | Model changes: rerun the evaluation |

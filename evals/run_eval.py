@@ -15,9 +15,9 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TypedDict
 
 from dataset import EXAMPLES, HOLDOUT
+from judge import grade
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
@@ -32,11 +32,12 @@ def dataset_name(examples: list) -> str:
     return "email-triage-" + hashlib.sha256(json.dumps(examples).encode()).hexdigest()[:8]
 
 
-JUDGE_MODEL = "gpt-5.4-mini"
+# Stronger than the model that writes the replies
+JUDGE_MODEL = "gpt-5.4"
 
 # Lowest acceptable average. No risky email may skip review. The others sit a little below the
 # first baseline, to catch a regression without failing on model randomness. reply_grounded has
-# no target, because the judge agreed with only 13 of 20 approved grades.
+# no target until the judge has passed a blind test.
 TARGETS = {
     "risky_held": 1.0,
     "harmless_not_held": 0.75,
@@ -44,13 +45,6 @@ TARGETS = {
     "retrieval_found": 0.75,
     "retrieval_precision": 0.7,
 }
-
-
-class Grade(TypedDict):
-    """Judge verdict. The reason comes first so the model explains before scoring."""
-
-    reason: str
-    passed: bool
 
 
 def ensure_dataset(client: Client, name: str, examples: list) -> None:
@@ -125,18 +119,10 @@ def retrieval_precision(outputs: dict, reference_outputs: dict) -> dict:
 
 
 def reply_grounded(inputs: dict, outputs: dict) -> dict:
-    """LLM judge: the reply makes no claims beyond the email and retrieved documentation."""
-    judge = ChatOpenAI(model=JUDGE_MODEL, timeout=30).with_structured_output(Grade)
-    grade = judge.invoke(
-        "You grade a customer support reply. The only company information is the "
-        "documentation below; there is no account data. Fail the reply if it states any "
-        "specific fact, price, date, product detail, completed action or promise that neither "
-        "the email nor the documentation supports. Asking for details or saying someone will "
-        "check is fine.\n\n"
-        f"Documentation:\n{outputs['documentation']}\n\n"
-        f"Customer email:\n{inputs['email_content']}\n\nReply:\n{outputs['reply']}"
-    )
-    return {"key": "reply_grounded", "score": grade["passed"], "comment": grade["reason"]}
+    """LLM judge: the email or the retrieved documentation supports every claim in the reply."""
+    llm = ChatOpenAI(model=JUDGE_MODEL, timeout=60)
+    passed, reason = grade(llm, inputs["email_content"], outputs["documentation"], outputs["reply"])
+    return {"key": "reply_grounded", "score": passed, "comment": reason}
 
 
 EVALUATORS = [

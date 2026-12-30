@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "evals"))
 
 import run_eval  # noqa: E402
 from dataset import EXAMPLES  # noqa: E402
+from judge import grade  # noqa: E402
 from judge_agreement import compare  # noqa: E402
 
 from email_agent.search import KNOWLEDGE_BASE, _sections  # noqa: E402
@@ -46,6 +47,23 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(run_eval.retrieval_precision(outputs, {"sections": ["Refunds"]})["score"], 0.5)
         self.assertEqual(run_eval.retrieval_precision({"sections": []}, {"sections": []})["score"], 1.0)
         self.assertIsNone(run_eval.retrieval_found(outputs, {"sections": None})["score"])
+
+    def test_one_unsupported_claim_fails_the_reply(self):
+        def judge(*claims):
+            llm = unittest.mock.Mock()
+            llm.with_structured_output.return_value.invoke.return_value = {
+                "claims": [
+                    {"quote": f"quote {number}", "kind": kind, "supported_by": source}
+                    for number, (kind, source) in enumerate(claims)
+                ]
+            }
+            return grade(llm, "email", "documentation", "reply")
+
+        supported = ("company_fact", "documentation")
+        self.assertTrue(judge()[0])
+        self.assertTrue(judge(supported, ("done", "email"), ("other", "nothing"))[0])
+        for kind in ("company_fact", "done", "promise"):
+            self.assertEqual(judge(supported, (kind, "nothing")), (False, f"{kind}: quote 1"))
 
     def test_judge_comparison(self):
         result = compare({"1": True, "2": False, "3": True}, {"1": True, "2": True, "3": False})

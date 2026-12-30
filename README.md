@@ -96,7 +96,13 @@ Every step is saved in Postgres before the next one starts, so a run continues w
 | The worker stops partway | Continues when a worker starts, up to three attempts |
 | The worker stops during a send | Looks for the reply in the mailbox. If it is not there, asks you whether to send again. |
 
-Try it: approve a draft after `docker compose stop mailpit`. The email fails at `send_reply`. Run `docker compose start mailpit`, press **Retry from failure**, and one reply arrives.
+**Steps** on the review page shows what ran and how each step ended. To see what a changed prompt or model does with a saved email, run it again from any model or search step. Nothing is sent:
+
+```bash
+docker compose run --rm --build worker python -m email_agent.replay EMAIL_ID --from write_response
+```
+
+Try it: approve a draft after `docker compose stop mailpit`. The email fails at `send_reply`. Run `docker compose start mailpit`, press **Retry from failure**, and one reply arrives. [Failure drills](docs/failure-drills.md) has seven more.
 
 To run two workers, use `docker compose up --scale worker=2`. A lock in Postgres keeps them off the same email.
 
@@ -109,6 +115,14 @@ uv run langgraph dev
 ```
 
 Studio uses its own storage, separate from the app, and prints replies instead of mailing them. Provide the review decision as JSON: `{"approved": true}` for a draft, or `{"released": true}` for a flagged email.
+
+`langgraph dev` runs LangGraph's Agent Server. While it runs, this script creates a thread, stops at the review, approves the draft and lists the saved steps through the server's API:
+
+```bash
+uv run python scripts/agent_server_demo.py
+```
+
+The app does not use Agent Server. [Decision 0011](docs/decisions/0011-own-service.md) explains why.
 
 ## Evaluation
 
@@ -174,6 +188,7 @@ src/email_agent/    workflow graph, worker, send record, review API and page, kn
 evals/              labeled emails, LangSmith evaluation, baseline
 tests/              offline tests
 docs/               architecture and reference material
+scripts/            Agent Server demo
 compose.yaml        local stack: web, worker, Postgres, mail server
 ```
 

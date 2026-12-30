@@ -62,6 +62,14 @@ def list_emails(request: Request) -> list[dict]:
     return [service.describe(request.app.state.graph, job) for job in jobs.recent()]
 
 
+@app.get("/api/emails/{email_id}/history")
+def email_history(email_id: str, request: Request) -> list[dict]:
+    """List the steps an email went through."""
+    if not jobs.get(email_id):
+        raise HTTPException(404, "There is no such email")
+    return service.history(request.app.state.graph, email_id)
+
+
 @app.post("/api/emails", status_code=202)
 def send_test_email(email: NewEmail) -> dict:
     """Mail a test message to support, as a customer would."""

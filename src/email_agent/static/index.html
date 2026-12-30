@@ -105,7 +105,22 @@ function card(email) {
   } else if (email.draft) {
     node.append(element("pre", email.draft));
   }
+  node.append(history(email));
   return node;
+}
+
+function history(email) {
+  const details = element("details");
+  const steps = element("pre");
+  details.append(element("summary", "Steps"), steps);
+  details.ontoggle = async () => {
+    if (!details.open) return;
+    const response = await fetch(`/api/emails/${encodeURIComponent(email.id)}/history`);
+    const rows = response.ok ? await response.json() : [];
+    steps.textContent = [`Email ID: ${email.id}`, ...rows.map(row =>
+      `${new Date(row.time).toLocaleTimeString()}  ${row.step}: ${row.outcome}`)].join("\n");
+  };
+  return details;
 }
 
 async function refresh() {

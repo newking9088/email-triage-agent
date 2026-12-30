@@ -28,7 +28,7 @@ services:
   # Runs the workflow. Add more with: docker compose up --scale worker=2
   worker:
     <<: *app
-    command: ["/app/.venv/bin/python", "-m", "email_agent.worker"]
+    command: ["python", "-m", "email_agent.worker"]
     environment: *environment
     depends_on:
       web:

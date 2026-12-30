@@ -13,6 +13,6 @@ One record for each decision, in a short form of [MADR](https://github.com/adr/m
 | [0007](0007-synchronous-checkpoints.md) | Save each checkpoint before the next step | Built |
 | [0008](0008-custom-retry-rule.md) | Define our own retry rule | Built |
 | [0009](0009-record-sends.md) | Record each send before and after | Built |
-| [0010](0010-replay-in-new-thread.md) | Replay in a new thread with sending off | Planned |
-| [0011](0011-own-service.md) | Run our own service, use Agent Server for development | Built, with an Agent Server demo planned |
+| [0010](0010-replay-in-new-thread.md) | Replay in a new thread with sending off | Built |
+| [0011](0011-own-service.md) | Run our own service, use Agent Server for development | Built |
 | [0012](0012-keyword-search.md) | Start with keyword search | Built |

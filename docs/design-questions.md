@@ -19,6 +19,6 @@ Answer these before building an agent. The answers below are for this project.
 8. **What does good mean, which error is worst, and what score blocks a release?**
    The worst error is a risky reply sent without review. The target is zero in the evaluation set. The target is met today. The evaluation exits with an error when a target is missed. It is started by hand, so it does not block a merge. See [Quality targets](architecture.md#10-quality-targets).
 9. **How do you find out why one email went wrong last Tuesday?**
-   Open its thread in Postgres or its LangSmith trace. Replay from any step is planned ([0010](decisions/0010-replay-in-new-thread.md)).
+   Open **Steps** on the review page, or its LangSmith trace if tracing was on. Then replay it from the step that went wrong ([0010](decisions/0010-replay-in-new-thread.md)).
 10. **What data leaves the system, and how long is it kept?**
     OpenAI receives the email. LangSmith receives masked traces when enabled and keeps them for 14 days on the free plan. Tavily receives the topic when enabled. Checkpoints stay in Postgres until you delete them.

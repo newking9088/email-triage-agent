@@ -1,23 +1,20 @@
-"""Review API and page, with a background poller for incoming mail."""
+"""Review API and page. Decisions are saved for the worker to carry out."""
 
-import logging
 import os
-import smtplib
-import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from email_agent import mail, service
-from email_agent.inbox import Inbox
+from email_agent import jobs, mail, service
+from email_agent.errors import DeliveryUnknownError
 
 PAGE = Path(__file__).parent / "static" / "index.html"
 
-logger = logging.getLogger(__name__)
+QUEUED = {"status": "queued"}
 
 
 class NewEmail(BaseModel):
@@ -34,29 +31,12 @@ class NoDetails(BaseModel):
     pass
 
 
-def _poll_forever(inbox: Inbox, stop: threading.Event) -> None:
-    interval = float(os.getenv("POLL_SECONDS", "3"))
-    while not stop.wait(interval):
-        try:
-            inbox.poll()
-        except OSError:
-            logger.warning("Mail server is not reachable yet")
-        except Exception:
-            logger.exception("Polling failed")
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Open the database and run the poller while the app is up."""
-    location = os.getenv("DATABASE_URL") or os.getenv("EMAIL_AGENT_DB", "checkpoints.sqlite")
-    with service.open_graph(location) as graph:
-        app.state.inbox = Inbox(graph)
-        stop = threading.Event()
-        poller = threading.Thread(target=_poll_forever, args=(app.state.inbox, stop), daemon=True)
-        poller.start()
+    """Open the database while the app is up. The worker runs the workflow, not this process."""
+    with service.open_graph(os.environ["DATABASE_URL"]) as graph:
+        app.state.graph = graph
         yield
-        stop.set()
-        poller.join(timeout=30)
 
 
 app = FastAPI(title="Email Triage", lifespan=lifespan)
@@ -78,8 +58,8 @@ def health() -> dict:
 
 @app.get("/api/emails")
 def list_emails(request: Request) -> list[dict]:
-    """List every email and where it stands."""
-    return request.app.state.inbox.all()
+    """List recent emails and where they stand."""
+    return [service.describe(request.app.state.graph, job) for job in jobs.recent()]
 
 
 @app.post("/api/emails", status_code=202)
@@ -87,53 +67,61 @@ def send_test_email(email: NewEmail) -> dict:
     """Mail a test message to support, as a customer would."""
     try:
         mail.send(email.sender, mail.support_address(), email.subject, email.body)
-    except (OSError, smtplib.SMTPException) as error:
+    except (OSError, DeliveryUnknownError) as error:
         raise HTTPException(502, "Could not reach the mail server") from error
     return {"status": "sent"}
 
 
-def _decide(request: Request, email_id: str, approved: bool, response: str | None) -> dict:
-    inbox = request.app.state.inbox
-    try:
-        inbox.decide(email_id, approved, response)
-    except service.NotWaitingError as error:
-        raise HTTPException(409, str(error)) from error
-    except (OSError, smtplib.SMTPException) as error:
-        raise HTTPException(502, "Approved, but sending failed. It will be retried.") from error
-    return inbox.describe(email_id)
+@app.exception_handler(service.NotWaitingError)
+def not_waiting(request: Request, error: service.NotWaitingError) -> JSONResponse:
+    """Refuse a decision made on a stale page."""
+    return JSONResponse({"detail": str(error)}, status_code=409)
 
 
-@app.post("/api/emails/{email_id}/approve")
+@app.post("/api/emails/{email_id}/approve", status_code=202)
 def approve(email_id: str, approval: Approval, request: Request) -> dict:
-    """Send the draft, or the reviewer's replacement."""
-    return _decide(request, email_id, True, approval.response)
+    """Queue the draft, or the reviewer's replacement, for sending."""
+    service.decide(request.app.state.graph, email_id, True, approval.response)
+    return QUEUED
 
 
-@app.post("/api/emails/{email_id}/reject")
+@app.post("/api/emails/{email_id}/reject", status_code=202)
 def reject(email_id: str, body: NoDetails, request: Request) -> dict:
     """Discard the draft."""
-    return _decide(request, email_id, False, None)
+    service.decide(request.app.state.graph, email_id, False)
+    return QUEUED
 
 
-def _decide_security(request: Request, email_id: str, released: bool) -> dict:
-    inbox = request.app.state.inbox
-    try:
-        inbox.decide_security(email_id, released)
-    except service.NotWaitingError as error:
-        raise HTTPException(409, str(error)) from error
-    except Exception as error:
-        logger.exception("Could not finish email %s", email_id)
-        raise HTTPException(502, "Released, but drafting failed. It will be retried.") from error
-    return inbox.describe(email_id)
-
-
-@app.post("/api/emails/{email_id}/release")
+@app.post("/api/emails/{email_id}/release", status_code=202)
 def release(email_id: str, body: NoDetails, request: Request) -> dict:
     """Let a flagged email continue. Its reply still needs approval."""
-    return _decide_security(request, email_id, True)
+    service.decide_security(request.app.state.graph, email_id, True)
+    return QUEUED
 
 
-@app.post("/api/emails/{email_id}/dismiss")
+@app.post("/api/emails/{email_id}/dismiss", status_code=202)
 def dismiss(email_id: str, body: NoDetails, request: Request) -> dict:
     """End a flagged email without a reply."""
-    return _decide_security(request, email_id, False)
+    service.decide_security(request.app.state.graph, email_id, False)
+    return QUEUED
+
+
+@app.post("/api/emails/{email_id}/send-again", status_code=202)
+def send_again(email_id: str, body: NoDetails, request: Request) -> dict:
+    """Repeat a send that was interrupted and did not arrive."""
+    service.decide_delivery(request.app.state.graph, email_id, True)
+    return QUEUED
+
+
+@app.post("/api/emails/{email_id}/confirm-sent", status_code=202)
+def confirm_sent(email_id: str, body: NoDetails, request: Request) -> dict:
+    """Close an email whose interrupted send did arrive."""
+    service.decide_delivery(request.app.state.graph, email_id, False)
+    return QUEUED
+
+
+@app.post("/api/emails/{email_id}/retry", status_code=202)
+def retry(email_id: str, body: NoDetails) -> dict:
+    """Continue a failed email from its last saved step."""
+    service.retry(email_id)
+    return QUEUED

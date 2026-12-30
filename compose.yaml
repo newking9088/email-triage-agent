@@ -1,9 +1,14 @@
 # Local use only: there is no login, so every port is bound to this machine.
+x-app: &app
+  build: .
+  image: email-triage-agent
+  env_file: .env
+  restart: unless-stopped
+
 services:
-  app:
-    build: .
-    env_file: .env
-    environment:
+  web:
+    <<: *app
+    environment: &environment
       DATABASE_URL: postgresql://agent:local-only@postgres:5432/agent
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
@@ -19,7 +24,16 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 5s
       retries: 12
-    restart: unless-stopped
+
+  # Runs the workflow. Add more with: docker compose up --scale worker=2
+  worker:
+    <<: *app
+    command: ["/app/.venv/bin/python", "-m", "email_agent.worker"]
+    environment: *environment
+    depends_on:
+      web:
+        condition: service_healthy
+    stop_grace_period: 60s
 
   postgres:
     image: postgres:17-alpine

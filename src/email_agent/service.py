@@ -1,19 +1,27 @@
-"""Operations on emails held in the checkpointer, shared by the CLI and the web app."""
+"""Run emails through the workflow, and queue what people decide about them."""
 
 from contextlib import contextmanager
 
 from langgraph.types import Command
 
-from email_agent import tracing
+from email_agent import jobs, mail, tracing
 from email_agent.agent import builder
-from email_agent.store import open_checkpointer
+from email_agent.store import open_database
+
+MAX_CONTENT = 10_000
+# Which status the review page shows for each kind of pause
+WAITING_FOR = {"draft": "waiting", "security": "flagged", "delivery": "unconfirmed"}
+
+
+class NotWaitingError(ValueError):
+    """The email is not waiting for this decision."""
 
 
 @contextmanager
-def open_graph(location: str):
+def open_graph(url: str):
     """Compile the workflow against a database."""
     tracing.configure()
-    with open_checkpointer(location) as checkpointer:
+    with open_database(url) as checkpointer:
         yield builder.compile(checkpointer=checkpointer)
 
 
@@ -22,62 +30,55 @@ def config(email_id: str) -> dict:
     return {"configurable": {"thread_id": email_id}}
 
 
-def run_config(email_id: str) -> dict:
-    """Return the thread plus labels for the trace."""
-    return {**config(email_id), **tracing.run_config(email_id)}
+def _question(snapshot) -> dict:
+    """Return what a paused email is asking, or an empty dictionary."""
+    return snapshot.interrupts[0].value if snapshot.interrupts else {}
 
 
-def submit(graph, email_content: str, sender_email: str, email_id: str, **extra) -> dict:
-    """Run a new email until it is sent or pauses for review."""
-    if graph.get_state(config(email_id)).values:
-        raise ValueError(f"Email {email_id!r} has already been submitted")
-    state = {"email_content": email_content, "sender_email": sender_email, "email_id": email_id}
-    return graph.invoke({**state, **extra}, run_config(email_id))
+def _stage(snapshot) -> str:
+    return _question(snapshot).get("stage", "draft") if snapshot.interrupts else ""
 
 
-def is_unfinished(snapshot) -> bool:
-    """Report whether a run stopped partway, for example because a request failed."""
-    return bool(snapshot.next) and not snapshot.interrupts
+def advance(graph, email_id: str, decision: dict | None = None) -> str:
+    """Run an email until it ends or needs a person, and return the job state.
 
-
-def resume_unfinished(graph, email_id: str) -> None:
-    """Continue a run from its last saved step."""
-    graph.invoke(None, run_config(email_id))
-
-
-def email_ids(graph) -> list[str]:
-    """Return every saved email ID, most recently updated first."""
-    saved = graph.checkpointer.list(None)
-    return list(dict.fromkeys(item.config["configurable"]["thread_id"] for item in saved))
-
-
-def pending(graph) -> list[dict]:
-    """Return the review request of every email waiting for a person."""
-    return [
-        interrupt.value
-        for email_id in email_ids(graph)
-        for interrupt in graph.get_state(config(email_id)).interrupts
-    ]
-
-
-class NotWaitingError(ValueError):
-    """The email is not waiting for this decision."""
-
-
-def _waiting(graph, email_id: str, stage: str):
-    """Return the paused email, or refuse. A stale page must not approve an unseen draft."""
+    Finished steps are never run again. The caller must hold the email's lock.
+    """
     snapshot = graph.get_state(config(email_id))
-    if not any(item.value.get("stage", "draft") == stage for item in snapshot.interrupts):
-        raise NotWaitingError(f"Email {email_id!r} is not waiting for {stage} review")
-    return snapshot
+    if not snapshot.values:
+        message = mail.read(email_id)
+        if message["sender_email"].lower() == mail.support_address().lower():
+            return "skipped"  # never answer our own mail
+        content = f"{message['subject']}\n\n{message.pop('body')}".strip()
+        step = {**message, "email_content": content[:MAX_CONTENT]}
+    elif snapshot.interrupts:
+        if not decision or decision["stage"] != _stage(snapshot):
+            return "paused"
+        step = Command(resume=decision)
+    elif snapshot.next:
+        step = None  # continue from the last saved step
+    else:
+        return "done"
+    settings = {**config(email_id), **tracing.run_config(email_id)}
+    # "sync" saves each step before the next one starts
+    result = graph.invoke(step, settings, durability="sync")
+    return "paused" if "__interrupt__" in result else "done"
 
 
-def decide(graph, email_id: str, approved: bool, edited_response: str | None = None) -> dict:
-    """Resume an email whose draft a reviewer approved or rejected."""
-    snapshot = _waiting(graph, email_id, "draft")
-    decision: dict = {"approved": approved}
-    if edited_response is not None:
-        decision["edited_response"] = edited_response
+def _decide(graph, email_id: str, stage: str, **decision):
+    """Queue a decision for the worker. A stale page must not approve an unseen draft."""
+    snapshot = graph.get_state(config(email_id))
+    if _stage(snapshot) == stage:
+        attempt = _question(snapshot).get("attempt")
+        if jobs.decide(email_id, {"stage": stage, "attempt": attempt, **decision}):
+            return snapshot
+    raise NotWaitingError(f"Email {email_id!r} is not waiting for {stage} review")
+
+
+def decide(graph, email_id: str, approved: bool, edited_response: str | None = None) -> None:
+    """Approve or reject a draft."""
+    edit = {} if edited_response is None else {"edited_response": edited_response}
+    snapshot = _decide(graph, email_id, "draft", approved=approved, **edit)
     if not approved:
         outcome = "rejected"
     elif edited_response in (None, snapshot.values.get("draft_response")):
@@ -85,12 +86,49 @@ def decide(graph, email_id: str, approved: bool, edited_response: str | None = N
     else:
         outcome = "edited"
     tracing.record_decision(snapshot, "reviewer_decision", outcome, outcome == "approved")
-    return graph.invoke(Command(resume=decision), run_config(email_id))
 
 
-def decide_security(graph, email_id: str, released: bool) -> dict:
-    """Resume a flagged email, or end it without a reply."""
-    snapshot = _waiting(graph, email_id, "security")
+def decide_security(graph, email_id: str, released: bool) -> None:
+    """Release a flagged email for drafting, or end it without a reply."""
+    snapshot = _decide(graph, email_id, "security", released=released)
     outcome = "released" if released else "dismissed"
     tracing.record_decision(snapshot, "security_decision", outcome, not released)
-    return graph.invoke(Command(resume={"released": released}), run_config(email_id))
+
+
+def decide_delivery(graph, email_id: str, send_again: bool) -> None:
+    """Send a reply again after an interrupted send, or confirm that it arrived."""
+    _decide(graph, email_id, "delivery", send_again=send_again)
+
+
+def retry(email_id: str) -> None:
+    """Continue a failed email from its last saved step."""
+    if not jobs.retry(email_id):
+        raise NotWaitingError(f"Email {email_id!r} has not failed")
+
+
+def describe(graph, job: dict) -> dict:
+    """Summarize one email for the review page."""
+    snapshot = graph.get_state(config(job["email_id"]))
+    values = snapshot.values
+    classification = values.get("classification") or {}
+    screening = values.get("screening") or {}
+    status = {
+        "paused": WAITING_FOR.get(_stage(snapshot), "processing"),
+        "failed": "failed",
+        "done": values.get("status") or "done",
+    }.get(job["state"], "processing")
+    return {
+        "id": job["email_id"],
+        "status": status,
+        "updated": job["updated_at"].isoformat(),
+        "error": job["error"],
+        "sender": values.get("sender_email", ""),
+        "content": values.get("email_content", ""),
+        "risk": screening.get("risk"),
+        "reason": screening.get("reason"),
+        "intent": classification.get("intent"),
+        "urgency": classification.get("urgency"),
+        "draft": values.get("draft_response"),
+        "ticket_id": values.get("ticket_id"),
+        "documentation": values.get("search_results") or [],
+    }

@@ -1,15 +1,12 @@
 """Check masking and review feedback without calling LangSmith."""
 
 import copy
-import os
-import tempfile
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from email_agent import agent, service, tracing
-from tests.test_agent import FakeModel
+from tests.support import DatabaseTestCase
 
 
 class MaskTests(unittest.TestCase):
@@ -53,17 +50,7 @@ class MaskTests(unittest.TestCase):
         configure.assert_not_called()
 
 
-class DecisionTests(unittest.TestCase):
-    def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.database = str(Path(directory.name) / "test.sqlite")
-        for patcher in (patch.object(agent, "llm", FakeModel()), patch.dict(os.environ)):
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        for name in ("AUTO_SEND", "TAVILY_API_KEY", "SMTP_HOST"):
-            os.environ.pop(name, None)
-
+class DecisionTests(DatabaseTestCase):
     def test_feedback_goes_to_the_run_that_was_judged(self):
         cases = {
             "approved": lambda graph, email: service.decide(graph, email, True, "Draft reply"),
@@ -72,20 +59,22 @@ class DecisionTests(unittest.TestCase):
             "released": lambda graph, email: service.decide_security(graph, email, True),
             "dismissed": lambda graph, email: service.decide_security(graph, email, False),
         }
-        with service.open_graph(self.database) as graph, patch("builtins.print"):
-            for expected, act in cases.items():
-                flagged = expected in ("released", "dismissed")
-                agent.llm.risk = "injection" if flagged else "none"
-                service.submit(graph, "Is it blue?", "customer@example.com", expected)
-                saved = graph.get_state(service.config(expected)).metadata
-                self.assertEqual(saved["email_id"], expected)
-                with patch.object(tracing, "record_decision") as record:
-                    act(graph, expected)
-                snapshot, key, decision, _ = record.call_args.args
-                self.assertEqual(snapshot.metadata["trace_run_id"], saved["trace_run_id"])
-                self.assertEqual(key, "security_decision" if flagged else "reviewer_decision")
-                self.assertEqual(decision, expected)
+        for expected, act in cases.items():
+            flagged = expected in ("released", "dismissed")
+            agent.llm.risk = "injection" if flagged else "none"
+            self.id = expected
+            self.receive()
+            saved = self.graph.get_state(service.config(expected)).metadata
+            self.assertEqual(saved["email_id"], expected)
+            with patch.object(tracing, "record_decision") as record:
+                act(self.graph, expected)
+            snapshot, key, decision, _ = record.call_args.args
+            self.assertEqual(snapshot.metadata["trace_run_id"], saved["trace_run_id"])
+            self.assertEqual(key, "security_decision" if flagged else "reviewer_decision")
+            self.assertEqual(decision, expected)
 
+
+class FeedbackTests(unittest.TestCase):
     def test_nothing_is_recorded_when_tracing_is_off(self):
         snapshot = SimpleNamespace(metadata={"trace_run_id": "id"})
         for enabled in (True, False):

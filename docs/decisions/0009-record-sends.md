@@ -1,6 +1,6 @@
 # 0009: Record each send before and after
 
-Status: Accepted. Planned.
+Status: Accepted. Built.
 
 ## Context
 
@@ -19,7 +19,9 @@ Write a `sending` row before the send and mark it `sent` after. After a crash, l
 ## Consequences
 
 - SMTP cannot guarantee exactly one delivery. This makes an unknown result visible instead of repeating it silently.
-- Each email gets at most one automatic reply.
+- A failed connection or a refusal counts as not sent and is safe to retry. A connection that breaks during the send counts as unknown.
+- A person's answer applies to one attempt. If the next attempt is interrupted too, they are asked again.
+- The check needs a searchable mailbox. A real mail service may show a sent message late.
 
 ## References
 

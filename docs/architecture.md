@@ -74,28 +74,19 @@ This follows two pieces of guidance: use a predefined workflow when the steps ar
 
 ## 5. Building blocks
 
-### Containers today
-
-```mermaid
-flowchart LR
-    M["Mailpit<br/>[mail server]"] -->|polls| A["App<br/>[Python, FastAPI]<br/>poller, workflow, review page"]
-    A -->|approved reply| M
-    A <--> P[("Postgres<br/>[checkpoints]")]
-    A --> O["OpenAI"]
-    B["Reviewer's browser"] --> A
-```
-
-### Containers planned
+### Containers
 
 ```mermaid
 flowchart LR
     M["Mailpit<br/>[mail server]"] -->|polls| W["Worker<br/>[Python]<br/>runs the workflow"]
     W -->|approved reply| M
-    W <--> P[("Postgres<br/>[checkpoints, status, sends]")]
+    W <--> P[("Postgres<br/>[checkpoints, jobs, sends]")]
     W --> O["OpenAI"]
-    V["Web<br/>[FastAPI]<br/>review, retry, history"] <--> P
+    V["Web<br/>[FastAPI]<br/>review and retry"] <--> P
     B["Reviewer's browser"] --> V
 ```
+
+Only the worker runs the workflow. The web app saves each decision in Postgres, and the worker carries it out, so a decision survives a crash of either one. The web app also sends the test email.
 
 ### Workflow graph
 
@@ -126,7 +117,7 @@ flowchart TD
 | Thread | One unit of work | One email |
 | Checkpoint | State after each step, for resume, replay and approval [[7]] | Postgres |
 | Store | Facts shared across threads | Not used |
-| Application tables | Status, sends and errors | Planned, Postgres |
+| Application tables | `jobs`: status, attempts, errors and undelivered decisions. `sends`: one row per reply. | Postgres |
 
 ## 6. Runtime
 
@@ -135,7 +126,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant M as Mailpit
-    participant A as App
+    participant A as Worker
     participant O as OpenAI
     participant P as Postgres
     actor R as Reviewer
@@ -149,12 +140,14 @@ sequenceDiagram
     A->>P: Save checkpoint
     A->>O: Draft reply
     A->>P: Save checkpoint and pause
-    R->>A: Approve or edit
+    R->>P: Approve or edit, through the web app
+    A->>P: Read the decision
+    A->>P: Record "sending"
     A->>M: Send reply
-    A->>P: Save final checkpoint
+    A->>P: Record "sent", save final checkpoint
 ```
 
-### Failure and retry (Planned)
+### Failure and retry (Built)
 
 ```mermaid
 sequenceDiagram
@@ -173,26 +166,28 @@ sequenceDiagram
     W->>P: Save status sent
 ```
 
-Today the poller retries a failed run up to three times per process, and the review page then shows it as failed. There is no retry button.
+A failed email waits for a person. The worker does not retry it by itself after the three tries, so a long outage leaves several emails to retry by hand.
 
-### Crash during a send (Planned)
+### Crash during a send (Built)
 
 ```mermaid
 sequenceDiagram
     participant W as Worker
     participant P as Postgres
     participant M as Mailpit
-    W->>P: Record "sending" with a fixed Message-ID
-    W->>M: Send reply
+    W->>P: Record "sending"
+    W->>M: Send reply with a fixed Message-ID
     Note over W: Crash before the result is saved
     W->>P: Restart, find "sending"
     W->>M: Look for the Message-ID
     alt Found
         W->>P: Mark as sent
     else Not found
-        W->>P: Ask a person to check
+        W->>P: Pause and ask a person to check
     end
 ```
+
+Drills for each of these run as [tests](../tests/test_reliability.py) against a real Postgres.
 
 ## 7. Deployment
 
@@ -216,9 +211,9 @@ The categories follow LangGraph's guidance [[8]].
 
 | Kind | Example | Response | Status |
 |---|---|---|---|
-| Temporary | Timeout, rate limit | Retry | Built as whole-run retries, per-step retries planned |
+| Temporary | Timeout, rate limit | Try the step three times, then mark the email as failed | Built |
 | Needs a person | Draft ready, email flagged | Pause | Built |
-| Unexpected | Bad API key, bug | Stop and keep the state | Planned. Today these are retried too. |
+| Unexpected | Bad API key, bug | Stop at once and keep the state | Built |
 | Optional service down | Web search fails | Continue without it | Built |
 
 ### Privacy
@@ -266,8 +261,8 @@ These are targets, not results, unless a measurement is given.
 | Harmless email held | At most 25% of runs | Evaluation. Now 20%, the same as the baseline. |
 | Intent accuracy | At least 85% | Evaluation. Baseline 92%, now 99%. |
 | Relevant sections found | At least 75% | Evaluation. Baseline 82%, now 87%. **Missed** on the held-out emails: 1 of 6 runs. |
-| Finished steps repeated after a failure | 0 | Failure drill |
-| Duplicate replies after a crash | 0 | Failure drill |
+| Finished steps repeated after a failure | 0 | Failure drill. Met in the tests. |
+| Duplicate replies after a crash | 0 | Failure drill. Met in the tests. |
 | Judge agreement with human labels | Reported for about 20 replies | Hand labeling. Not done yet. |
 
 The [baseline](../evals/baseline.json) and [current](../evals/current.json) results are from December 29, 2026: 50 emails, three runs each. The [held-out set](../evals/holdout.json) has 20 more emails that were not used to tune the guard. The harmless, intent and retrieval targets sit slightly below the baseline to catch regressions. The emails and labels were written for this project, so the scores do not predict results on real mail.
@@ -288,10 +283,10 @@ LLM numbers refer to the OWASP Top 10 for LLM Applications 2026 [[4]].
 | | | Masking in traces ([test](../tests/test_tracing.py)) | Built | Patterns miss names and unusual formats |
 | Misinformation (LLM07) | A reply invents a policy or price | Documentation in the prompt, grounding check in the [evaluation](../evals/run_eval.py), approval | Built | The judge can be wrong |
 | Improper output handling (LLM10) | Model text runs as code in the browser | The [review page](../src/email_agent/static/index.html) inserts text, never HTML | Built | |
-| Unbounded consumption (LLM06) | Retries or a flood of mail raise cost | Length limit and three attempts per process ([code](../src/email_agent/inbox.py)) | Built | No limit per sender |
+| Unbounded consumption (LLM06) | Retries or a flood of mail raise cost | Length limit and at most three attempts ([code](../src/email_agent/worker.py)) | Built | No limit per sender |
 | Supply chain (LLM04) | A bad dependency or a changed model | Locked dependencies | Built | Model changes: rerun the evaluation |
-| Lost or repeated work | Crash, mail server down, double click | Checkpoints and a lock per email ([test](../tests/test_web.py)) | Built | A crash after a send can repeat it. Locks do not cover a second app instance. |
-| | | Send record, retry button, lock in Postgres | Planned | SMTP cannot guarantee exactly one delivery |
+| Lost or repeated work | Crash, mail server down, double click | Checkpoints saved before each next step, and a Postgres lock per email across workers ([test](../tests/test_reliability.py)) | Built | |
+| | | Send record, mailbox check, retry button ([code](../src/email_agent/outbox.py)) | Built | SMTP cannot guarantee exactly one delivery. A person decides when the result is unknown, and can be wrong. |
 | Approval fatigue | The reviewer approves without reading | Edits and rejections recorded in LangSmith when tracing is on | Built | This is a human limit |
 | | | The page shows the risk and the reason first | Built | |
 

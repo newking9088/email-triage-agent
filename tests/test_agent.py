@@ -1,7 +1,6 @@
 """Exercise routing, search and saved review without provider requests."""
 
 import os
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
@@ -10,8 +9,10 @@ from unittest.mock import patch
 
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
 
-from email_agent import agent, cli
+from email_agent import agent
 from email_agent.screen import Verdict, screen
 from email_agent.search import search, web_search
 
@@ -20,6 +21,8 @@ HARMLESS = {"intent": "question", "urgency": "low", "topic": "color", "summary":
 
 class FakeModel:
     """Return a fixed risk, classification and draft."""
+
+    reply = AIMessage(content="Draft reply")
 
     def __init__(self, classification=HARMLESS, risk="none"):
         self.classification = classification
@@ -35,31 +38,30 @@ class FakeModel:
 
     def invoke(self, prompt):
         self.prompts.append(prompt)
-        return AIMessage(content="Draft reply")
+        return self.reply
 
 
 class AgentTests(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.database = str(Path(directory.name) / "test.sqlite")
+        self.graph = agent.builder.compile(checkpointer=InMemorySaver())
         for patcher in (patch.object(agent, "llm", FakeModel()), patch.dict(os.environ)):
             patcher.start()
             self.addCleanup(patcher.stop)
-        os.environ.pop("AUTO_SEND", None)
-        os.environ.pop("TAVILY_API_KEY", None)
+        for name in ("AUTO_SEND", "TAVILY_API_KEY", "SMTP_HOST"):
+            os.environ.pop(name, None)
 
-    def submit(self, text="Is this available in blue?", email_id="one"):
+    def run_graph(self, step, email_id):
         output = StringIO()
-        with cli.open_graph(self.database) as graph, redirect_stdout(output):
-            result = cli.submit(graph, text, "customer@example.com", email_id)
+        with redirect_stdout(output):
+            result = self.graph.invoke(step, {"configurable": {"thread_id": email_id}})
         return result, output.getvalue()
 
-    def decide(self, approved, **kwargs):
-        output = StringIO()
-        with cli.open_graph(self.database) as graph, redirect_stdout(output):
-            cli.decide(graph, "one", approved, **kwargs)
-        return output.getvalue()
+    def submit(self, text="Is this available in blue?", email_id="one"):
+        email = {"email_content": text, "sender_email": "customer@example.com"}
+        return self.run_graph({**email, "email_id": email_id}, email_id)
+
+    def resume(self, email_id="one", **decision):
+        return self.run_graph(Command(resume=decision), email_id)
 
     def test_every_reply_pauses_by_default(self):
         result, output = self.submit()
@@ -79,29 +81,17 @@ class AgentTests(unittest.TestCase):
             os.environ["AUTO_SEND"] = value
             self.assertTrue(agent.requires_review(HARMLESS, "none"), value)
 
-    def test_paused_email_survives_reopening_the_database(self):
+    def test_edited_reply_is_the_one_sent(self):
         self.submit()
-        with cli.open_graph(self.database) as graph:
-            self.assertEqual([item["email_id"] for item in cli.pending(graph)], ["one"])
-        output = self.decide(True, edited_response="Edited reply")
-        self.assertIn("Edited reply", output)
-        with cli.open_graph(self.database) as graph:
-            self.assertEqual(cli.pending(graph), [])
+        self.assertIn("Edited reply", self.resume(approved=True, edited_response="Edited reply")[1])
 
     def test_rejection_sends_nothing(self):
         self.submit()
-        self.assertNotIn("Sending reply", self.decide(False))
+        self.assertNotIn("Sending reply", self.resume(approved=False)[1])
 
     def test_only_boolean_true_approves(self):
         self.submit()
-        self.assertNotIn("Sending reply", self.decide("false"))
-
-    def test_duplicate_and_unknown_ids_are_refused(self):
-        self.submit()
-        with self.assertRaises(ValueError):
-            self.submit()
-        with cli.open_graph(self.database) as graph, self.assertRaises(ValueError):
-            cli.decide(graph, "missing", True)
+        self.assertNotIn("Sending reply", self.resume(approved="false")[1])
 
     def test_suspicious_email_stops_before_any_draft(self):
         for risk in ("injection", "phishing"):
@@ -114,24 +104,15 @@ class AgentTests(unittest.TestCase):
         os.environ["AUTO_SEND"] = "true"
         agent.llm.risk = "injection"
         self.submit()
-        output = StringIO()
-        with cli.open_graph(self.database) as graph, redirect_stdout(output):
-            # Approving at this stage would send a draft nobody has seen
-            with self.assertRaises(ValueError):
-                cli.decide(graph, "one", True)
-            result = cli.decide_security(graph, "one", True)
-            self.assertEqual(result["__interrupt__"][0].value["stage"], "draft")
-            with self.assertRaises(ValueError):
-                cli.decide_security(graph, "one", True)
-        self.assertEqual(output.getvalue(), "")
+        result, output = self.resume(released=True)
+        self.assertEqual(result["__interrupt__"][0].value["stage"], "draft")
+        self.assertEqual(output, "")
 
     def test_dismissed_email_gets_no_reply(self):
         agent.llm.risk = "phishing"
         self.submit()
-        with cli.open_graph(self.database) as graph:
-            result = cli.decide_security(graph, "one", False)
-        self.assertEqual(result["status"], "dismissed")
-        self.assertEqual(agent.llm.prompts, [])
+        result, _ = self.resume(released=False)
+        self.assertEqual((result["status"], agent.llm.prompts), ("dismissed", []))
 
     def test_risky_request_is_drafted_but_never_sent_alone(self):
         os.environ["AUTO_SEND"] = "true"

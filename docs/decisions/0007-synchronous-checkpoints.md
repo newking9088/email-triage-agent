@@ -1,6 +1,6 @@
 # 0007: Save each checkpoint before the next step
 
-Status: Accepted. Planned.
+Status: Accepted. Built.
 
 ## Context
 

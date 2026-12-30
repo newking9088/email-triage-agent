@@ -84,36 +84,31 @@ Screening will miss some attacks. Keep `AUTO_SEND` off unless the evaluation res
 
 **Not real yet.** Mail stays in the local mailbox, ticket IDs are generated locally, and the knowledge base holds sample content for a fictional product.
 
-## Running without Docker
+## When something fails
 
-Requires Python 3.11 to 3.13, [uv](https://docs.astral.sh/uv/) and an OpenAI API key.
+Every step is saved in Postgres before the next one starts, so a run continues where it stopped.
 
-```bash
-uv sync
-cp .env.example .env    # then add your OPENAI_API_KEY
-```
+| What happens | What the app does |
+|---|---|
+| A timeout, rate limit or dropped connection | Tries the step three times, then marks the email as failed |
+| Any other error, such as a wrong API key | Marks the email as failed at once |
+| You press **Retry from failure** | Continues at the failed step. Finished steps are not repeated. |
+| The worker stops partway | Continues when a worker starts, up to three attempts |
+| The worker stops during a send | Looks for the reply in the mailbox. If it is not there, asks you whether to send again. |
 
-## Command line
+Try it: approve a draft after `docker compose stop mailpit`. The email fails at `send_reply`. Run `docker compose start mailpit`, press **Retry from failure**, and one reply arrives.
 
-```bash
-uv run email-agent submit "The export button does nothing." --sender customer@example.com --id ticket-1
-uv run email-agent pending
-uv run email-agent approve ticket-1
-uv run email-agent approve ticket-1 --response "Replacement text"
-uv run email-agent reject ticket-1
-uv run email-agent release ticket-1    # let a flagged email continue
-uv run email-agent dismiss ticket-1    # end it without a reply
-```
+To run two workers, use `docker compose up --scale worker=2`. A lock in Postgres keeps them off the same email.
 
-Paused emails are saved in a SQLite database (`checkpoints.sqlite`, or the path in `EMAIL_AGENT_DB`), so they can be reviewed after a restart. The database contains email text; protect it accordingly.
+## LangGraph Studio
 
-### LangGraph Studio
+Requires Python 3.11 to 3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv run langgraph dev
 ```
 
-Studio uses its own persistence, separate from the command line database. Provide the review decision as JSON: `{"approved": true}` for a draft, or `{"released": true}` for a flagged email.
+Studio uses its own storage, separate from the app, and prints replies instead of mailing them. Provide the review decision as JSON: `{"approved": true}` for a draft, or `{"released": true}` for a flagged email.
 
 ## Evaluation
 
@@ -152,7 +147,7 @@ To run the evaluation on GitHub, add both keys as repository secrets and start t
 
 ## Tracing
 
-Set `LANGSMITH_TRACING=true` in `.env` to trace the app and the command line. Email addresses, phone numbers, card numbers and US Social Security numbers are masked before a trace leaves your machine. Names and other details are not. Each trace carries the email ID, model and app version. The reviewer's choice (approved, edited or rejected) is attached to the trace that wrote the draft.
+Set `LANGSMITH_TRACING=true` in `.env` to trace the app. Email addresses, phone numbers, card numbers and US Social Security numbers are masked before a trace leaves your machine. Names and other details are not. Each trace carries the email ID, model and app version. The reviewer's choice (approved, edited or rejected) is attached to the trace that wrote the draft.
 
 LangGraph Studio and the evaluation do not use this masking, so give them fictional email only.
 
@@ -163,16 +158,23 @@ uv run ruff check .
 uv run python -m unittest discover -s tests
 ```
 
-The tests use a fake model and make no provider requests.
+The tests use a fake model and make no provider requests. The storage and failure tests need Postgres and are skipped without it:
+
+```bash
+docker run -d --rm --name triage-test-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17-alpine
+export TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/postgres
+```
+
+Each test class creates its own database and drops it afterward.
 
 ## Project layout
 
 ```
-src/email_agent/    workflow graph, mail, review API and page, command line, knowledge base
+src/email_agent/    workflow graph, worker, send record, review API and page, knowledge base
 evals/              labeled emails, LangSmith evaluation, baseline
 tests/              offline tests
 docs/               architecture and reference material
-compose.yaml        local stack: app, Postgres, mail server
+compose.yaml        local stack: web, worker, Postgres, mail server
 ```
 
 ## Reference and license

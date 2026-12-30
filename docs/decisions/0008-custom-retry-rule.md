@@ -1,6 +1,6 @@
 # 0008: Define our own retry rule
 
-Status: Accepted. Planned.
+Status: Accepted. Built.
 
 ## Context
 
@@ -14,11 +14,13 @@ We checked LangGraph 1.2.6. Its default retry rule skips `OSError`, and Python's
 
 ## Decision
 
-Retry timeouts, dropped connections, rate limits and server errors. Stop on anything else and keep the state. Turn off the OpenAI client's own retries, so the two do not multiply.
+Retry timeouts, dropped connections, rate limits and server errors. Try three times, then stop. Stop at once on anything else. Both keep the state. Turn off the OpenAI client's own retries, so the two do not multiply.
 
 ## Consequences
 
-- The rule needs a test for each kind of error.
+- The rule has a [test](../../tests/test_reliability.py) for each kind of error.
+- A failed email waits for a person to press **Retry from failure**.
+- The guard follows the same rule. If the model service fails, the run stops. If the answer is missing or refused, the email is flagged.
 - LangGraph timeouts work only on async steps, so timeouts are set on the OpenAI and SMTP clients.
 
 ## References

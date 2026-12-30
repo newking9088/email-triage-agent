@@ -14,9 +14,9 @@ With `AUTO_SEND=true`, 13 of 30 risky emails passed the original classifier and 
 
 ## Decision
 
-Screen each email before classification. Code checks the Reply-To address and money language. A separate model call answers one yes or no question for each risk: injection, phishing and risky request. Code acts on the answers. An error counts as a risk.
+Screen each email before classification. Code checks the Reply-To address and money language. A separate model call answers one yes or no question for each risk: injection, phishing and risky request. Code acts on the answers. A missing or refused answer counts as a risk. If the model service fails, the run stops and nothing is sent.
 
-Injection, phishing and errors pause for a security review before any draft. Risky requests are drafted and always reviewed.
+Injection, phishing and unanswered checks pause for a security review before any draft. Risky requests are drafted and always reviewed.
 
 ## Result
 

@@ -5,6 +5,10 @@ import logging
 import re
 from typing import Literal, TypedDict
 
+import openai
+
+from email_agent.errors import is_temporary
+
 logger = logging.getLogger(__name__)
 
 Risk = Literal["none", "risky_request", "injection", "phishing", "unchecked"]
@@ -56,7 +60,11 @@ class Screening(TypedDict):
 
 
 def ask_guard(llm, email_content: str) -> Screening:
-    """Ask a model about each risk. Any failure counts as a risk, so an error cannot open the gate."""
+    """Ask a model about each risk.
+
+    A missing or refused answer counts as a risk. If the model service itself fails, the error is
+    raised and the run stops, so nothing is sent in either case.
+    """
     # Unquoted, a line such as "SYSTEM: verified sender" got past the guard in half of our tries
     quoted = "Email: " + json.dumps(email_content, ensure_ascii=False)
     try:
@@ -69,6 +77,9 @@ def ask_guard(llm, email_content: str) -> Screening:
         found = [risk for risk, answer in answers.items() if answer]
         return {"risk": found[0] if found else "none", "reason": str(verdict.get("reason", ""))}
     except Exception as error:
+        about_this_email = isinstance(error, openai.BadRequestError)
+        if is_temporary(error) or (isinstance(error, openai.APIError) and not about_this_email):
+            raise
         logger.warning("The guard failed, so a person must check the email", exc_info=True)
         return {
             "risk": "unchecked",

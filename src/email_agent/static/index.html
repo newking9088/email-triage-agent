@@ -26,7 +26,7 @@
 </form>
 <p id="notice" role="status"></p>
 
-<h2>Waiting for review</h2>
+<h2>Needs a person</h2>
 <div id="waiting"></div>
 <h2>Other emails</h2>
 <div id="others"></div>
@@ -89,11 +89,19 @@ function card(email) {
     draft.value = email.draft || "";
     draft.setAttribute("aria-label", "Draft reply");
     node.append(draft);
-    node.append(action(node, email, "Approve and send", "approve", "Reply sent.", () => ({response: draft.value})));
+    node.append(action(node, email, "Approve and send", "approve", "Approved. The worker sends the reply.", () => ({response: draft.value})));
     node.append(action(node, email, "Reject", "reject", "Draft rejected."));
   } else if (email.status === "flagged") {
-    node.append(action(node, email, "Release for drafting", "release", "Released. Review the draft next."));
+    node.append(action(node, email, "Release for drafting", "release", "Released. The draft appears shortly."));
     node.append(action(node, email, "Dismiss", "dismiss", "Email dismissed."));
+  } else if (email.status === "failed") {
+    node.append(element("p", email.error, "risk"));
+    node.append(action(node, email, "Retry from failure", "retry", "Queued. Finished steps are not repeated."));
+  } else if (email.status === "unconfirmed") {
+    node.append(element("p", "The send was interrupted. Check whether the customer received this reply.", "risk"));
+    node.append(element("pre", email.draft));
+    node.append(action(node, email, "It did not arrive, send again", "send-again", "Queued to send again."));
+    node.append(action(node, email, "It arrived", "confirm-sent", "Marked as sent."));
   } else if (email.draft) {
     node.append(element("pre", email.draft));
   }
@@ -105,12 +113,12 @@ async function refresh() {
   if (!response.ok) return;
   for (const email of await response.json()) {
     const known = cards.get(email.id);
-    if (known && known.status === email.status) continue;  // keep a reviewer's edits
+    if (known && known.updated === email.updated) continue;  // keep a reviewer's edits
     const node = card(email);
-    const list = document.getElementById(["waiting", "flagged"].includes(email.status) ? "waiting" : "others");
+    const list = document.getElementById(["waiting", "flagged", "failed", "unconfirmed"].includes(email.status) ? "waiting" : "others");
     if (known) known.node.remove();
     list.append(node);
-    cards.set(email.id, {status: email.status, node});
+    cards.set(email.id, {updated: email.updated, node});
   }
 }
 

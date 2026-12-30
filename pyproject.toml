@@ -20,13 +20,10 @@ dependencies = [
     "uvicorn>=0.30",
     "langchain-openai>=1.4.2",
     "langgraph>=1.0.0",
-    "langgraph-checkpoint-sqlite>=3.0.0",
+    "openai>=2.0.0",
     "langsmith>=0.10.15",
     "python-dotenv>=1.0.0",
 ]
-
-[project.scripts]
-email-agent = "email_agent.cli:main"
 
 [dependency-groups]
 dev = [

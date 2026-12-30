@@ -8,7 +8,8 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from email_agent import mail
+from email_agent import mail, outbox
+from email_agent.errors import RETRY
 from email_agent.screen import SECURITY_RISKS, Screening, screen
 from email_agent.search import search, web_search
 
@@ -65,8 +66,8 @@ class EmailAgentState(TypedDict):
 
 
 def get_llm():
-    """Return the configured chat model, creating it on first use."""
-    return llm if llm is not None else ChatOpenAI(model=MODEL)
+    """Return the configured chat model. Retries belong to the graph, so the client makes none."""
+    return llm if llm is not None else ChatOpenAI(model=MODEL, timeout=30, max_retries=0)
 
 
 def auto_send_enabled() -> bool:
@@ -134,8 +135,8 @@ def search_documentation(state: EmailAgentState) -> dict:
 
 
 def bug_tracking(state: EmailAgentState) -> dict:
-    """Open a ticket. The ID is generated locally; connect a real tracker here."""
-    return {"ticket_id": f"BUG_{uuid.uuid4()}"}
+    """Open a ticket. The ID comes from the email, so running this step twice opens one ticket."""
+    return {"ticket_id": f"BUG_{uuid.uuid5(uuid.NAMESPACE_URL, state['email_id'])}"}
 
 
 def write_response(state: EmailAgentState) -> Command[Literal["human_review", "send_reply"]]:
@@ -189,17 +190,32 @@ def human_review(state: EmailAgentState) -> Command[Literal["send_reply", "__end
 
 
 def send_reply(state: EmailAgentState) -> dict:
-    """Mail the reply when a mail server is configured, otherwise print it."""
-    if os.getenv("SMTP_HOST"):
+    """Mail the reply once when a mail server is configured, otherwise print it."""
+    if not os.getenv("SMTP_HOST"):
+        print(f"Sending reply to {state['sender_email']}:\n{state['draft_response']}")
+        return {"status": "sent"}
+
+    def send(message_id: str) -> None:
         mail.send(
             mail.support_address(),
             state["sender_email"],
             f"Re: {state.get('subject') or 'your message'}",
             state["draft_response"],
-            state.get("message_id") or "",
+            in_reply_to=state.get("message_id") or "",
+            message_id=message_id,
         )
-    else:
-        print(f"Sending reply to {state['sender_email']}:\n{state['draft_response']}")
+
+    def ask(attempt: int) -> dict:
+        return interrupt(
+            {
+                "stage": "delivery",
+                "email_id": state["email_id"],
+                "attempt": attempt,
+                "action": "The send was interrupted. Check whether the reply arrived.",
+            }
+        )
+
+    outbox.deliver(state["email_id"], send, ask)
     return {"status": "sent"}
 
 
@@ -209,14 +225,14 @@ def route_to_ticket(state: EmailAgentState) -> list[str]:
 
 
 builder = StateGraph(EmailAgentState)
-builder.add_node("screen_email", screen_email)
+builder.add_node("screen_email", screen_email, retry_policy=RETRY)
 builder.add_node("security_review", security_review)
-builder.add_node("classify_intent", classify_intent)
+builder.add_node("classify_intent", classify_intent, retry_policy=RETRY)
 builder.add_node("search_documentation", search_documentation)
 builder.add_node("bug_tracking", bug_tracking)
-builder.add_node("write_response", write_response)
+builder.add_node("write_response", write_response, retry_policy=RETRY)
 builder.add_node("human_review", human_review)
-builder.add_node("send_reply", send_reply)
+builder.add_node("send_reply", send_reply, retry_policy=RETRY)
 
 builder.add_edge(START, "screen_email")
 builder.add_edge("classify_intent", "search_documentation")

@@ -13,7 +13,7 @@ Answer these before building an agent. The answers below are for this project.
 5. **What must survive a crash?**
    The original email, the model output already paid for, and the reviewer's decision ([0006](decisions/0006-postgres.md), [0007](decisions/0007-synchronous-checkpoints.md)).
 6. **Which steps have side effects, and can they run twice safely?**
-   Opening a ticket and sending a reply. Neither is safe to repeat today. Both are planned ([0009](decisions/0009-record-sends.md)).
+   Opening a ticket and sending a reply. The ticket ID comes from the email, so a repeat gives the same ticket. Each send is recorded before and after, and an unknown result goes to a person ([0009](decisions/0009-record-sends.md)).
 7. **For each step, which errors are retried, which need a person, and which stop the run?**
    See [Errors](architecture.md#errors) and [0008](decisions/0008-custom-retry-rule.md).
 8. **What does good mean, which error is worst, and what score blocks a release?**

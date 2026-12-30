@@ -12,7 +12,7 @@ import uuid
 
 from langchain_openai import ChatOpenAI
 
-from email_agent import agent, service, tracing
+from email_agent import agent, service, telemetry, tracing
 
 STEPS = ("screen_email", "classify_intent", "search_documentation", "write_response")
 
@@ -35,10 +35,11 @@ def replay(graph, email_id: str, step: str) -> tuple[dict, dict, str]:
         saved.metadata,
         saved.checkpoint["channel_versions"],
     )
-    settings = {**service.config(thread_id), **tracing.run_config(thread_id)}
-    settings["metadata"]["replay_of"] = email_id
-    # Reviews pause as usual, and this stops a reply that would have skipped review
-    graph.invoke(None, settings, interrupt_before=["send_reply"], durability="sync")
+    with telemetry.workflow(thread_id):
+        settings = {**service.config(thread_id), **tracing.run_config(thread_id)}
+        settings["metadata"]["replay_of"] = email_id
+        # Reviews pause as usual, and this stops a reply that would have skipped review
+        graph.invoke(None, settings, interrupt_before=["send_reply"], durability="sync")
     return original, graph.get_state(service.config(thread_id)).values, thread_id
 
 

@@ -1,12 +1,15 @@
 """Run emails through the workflow, and queue what people decide about them."""
 
+import logging
 from contextlib import contextmanager
 
 from langgraph.types import Command
 
-from email_agent import jobs, mail, tracing
+from email_agent import jobs, mail, telemetry, tracing
 from email_agent.agent import builder
 from email_agent.store import open_database
+
+logger = logging.getLogger(__name__)
 
 MAX_CONTENT = 10_000
 # Which status the review page shows for each kind of pause
@@ -21,6 +24,7 @@ class NotWaitingError(ValueError):
 def open_graph(url: str):
     """Compile the workflow against a database."""
     tracing.configure()
+    telemetry.configure()
     with open_database(url) as checkpointer:
         yield builder.compile(checkpointer=checkpointer)
 
@@ -59,10 +63,18 @@ def advance(graph, email_id: str, decision: dict | None = None) -> str:
         step = None  # continue from the last saved step
     else:
         return "done"
-    settings = {**config(email_id), **tracing.run_config(email_id)}
-    # "sync" saves each step before the next one starts
-    result = graph.invoke(step, settings, durability="sync")
-    return "paused" if "__interrupt__" in result else "done"
+    with telemetry.workflow(email_id) as run:
+        settings = {**config(email_id), **tracing.run_config(email_id)}
+        # "sync" saves each step before the next one starts
+        try:
+            result = graph.invoke(step, settings, durability="sync")
+        except Exception as error:
+            # Logged inside the run, so that it carries the trace ID
+            logger.error("Email %s run failed: %s", email_id, type(error).__name__)
+            raise
+        run.outcome = "paused" if "__interrupt__" in result else "done"
+        logger.info("Email %s run ended: %s", email_id, run.outcome)
+    return run.outcome
 
 
 def _decide(graph, email_id: str, stage: str, **decision):
@@ -85,6 +97,8 @@ def decide(graph, email_id: str, approved: bool, edited_response: str | None = N
         outcome = "approved"
     else:
         outcome = "edited"
+    telemetry.review_decision("draft", outcome)
+    logger.info("Email %s draft %s", email_id, outcome)
     tracing.record_decision(snapshot, "reviewer_decision", outcome, outcome == "approved")
 
 
@@ -92,6 +106,8 @@ def decide_security(graph, email_id: str, released: bool) -> None:
     """Release a flagged email for drafting, or end it without a reply."""
     snapshot = _decide(graph, email_id, "security", released=released)
     outcome = "released" if released else "dismissed"
+    telemetry.review_decision("security", outcome)
+    logger.info("Email %s security hold %s", email_id, outcome)
     tracing.record_decision(snapshot, "security_decision", outcome, not released)
 
 

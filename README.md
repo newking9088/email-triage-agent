@@ -179,9 +179,18 @@ Set `LANGSMITH_TRACING=true` in `.env` to trace the app. Email addresses, phone 
 
 LangGraph Studio and the evaluation do not use this masking, so give them fictional email only.
 
+The app can also send traces, metrics, and logs without email text to any OpenTelemetry backend. To see them in a local Grafana at `http://localhost:3001`, run:
+
+```bash
+docker compose -f compose.yaml -f compose.otel.yaml up -d --build
+```
+
+See [OpenTelemetry and LangSmith](docs/opentelemetry.md) for the queries and for sending data to your own backend.
+
 ## Development
 
 ```bash
+uv sync --extra otel    # without it, the OpenTelemetry export tests are skipped
 uv run ruff check .
 uv run python -m unittest discover -s tests
 ```

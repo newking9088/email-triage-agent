@@ -4,6 +4,8 @@ A LangGraph workflow that classifies customer support email, looks up relevant d
 
 It is a production-style reference that runs on your machine: a mail server, a review page and Postgres, with no external services required apart from the model. The [architecture document](docs/architecture.md) covers who it is for, the risks and how each is handled, and links to a [record of each decision](docs/decisions/README.md). [Design questions](docs/design-questions.md) lists what to ask before building an agent.
 
+To see how changes are planned, checked, and released, read [How I run this repository](docs/how-i-work.md).
+
 ## API keys
 
 | Key | Needed for | Where to get it |

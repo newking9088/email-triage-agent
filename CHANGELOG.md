@@ -6,7 +6,7 @@ Changes you would notice as someone who runs this project. The format follows [K
 
 ### Added
 
-- A contributing guide and a glossary.
+- A contributing guide, a glossary, and a description of how the repository is run.
 
 ## [0.1.1] - 2026-12-29
 

@@ -215,6 +215,10 @@ scripts/            Agent Server demo
 compose.yaml        local stack: web, worker, Postgres, mail server
 ```
 
+## Releases and security
+
+See the [changelog](CHANGELOG.md), [how a release is made](docs/releasing.md), and [how to report a vulnerability](SECURITY.md).
+
 ## Reference and license
 
 Reference: LangChain's LangGraph Essentials course ([slides](docs/langgraph-v1-essentials.pdf)).

@@ -10,6 +10,7 @@ import os
 import time
 import uuid
 from contextlib import contextmanager
+from importlib.metadata import version
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.errors import GraphBubbleUp
@@ -63,6 +64,8 @@ def configure() -> None:
     # Set the default name only if the environment does not give one
     if "service.name=" not in os.getenv("OTEL_RESOURCE_ATTRIBUTES", ""):
         attributes["service.name"] = os.getenv("OTEL_SERVICE_NAME", SERVICE_NAME)
+    if "service.version=" not in os.getenv("OTEL_RESOURCE_ATTRIBUTES", ""):
+        attributes["service.version"] = version("email-triage-agent")
     resource = Resource.create(attributes)
     traces = TracerProvider(resource=resource)
     traces.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))

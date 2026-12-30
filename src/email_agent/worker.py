@@ -11,7 +11,7 @@ from email_agent.store import lock
 
 MAX_ATTEMPTS = 3
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("email_agent.worker")
 
 
 def _failed_step(graph, email_id: str) -> str:
@@ -27,6 +27,7 @@ def process(graph, email_id: str) -> None:
             return
         if job["attempts"] >= MAX_ATTEMPTS:
             step = _failed_step(graph, email_id)
+            logger.warning("Email %s gave up after %s attempts at: %s", email_id, MAX_ATTEMPTS, step)
             jobs.fail(email_id, f"The run stopped {MAX_ATTEMPTS} times at: {step}")
             return
         jobs.start(email_id)

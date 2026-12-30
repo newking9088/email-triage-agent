@@ -9,7 +9,7 @@ from langsmith import Client, uuid7
 from langsmith.anonymizer import create_anonymizer
 from langsmith.utils import get_tracer_project, tracing_is_enabled
 
-from email_agent import agent
+from email_agent import agent, telemetry
 
 logger = logging.getLogger(__name__)
 
@@ -36,13 +36,17 @@ def configure() -> None:
 def run_config(email_id: str) -> dict:
     """Label a run. LangGraph saves the metadata with each checkpoint too."""
     run_id = uuid7()
+    # Lets you find the OpenTelemetry trace from the LangSmith run
+    otel = {"otel_trace_id": telemetry.trace_id()} if telemetry.trace_id() else {}
     return {
         "run_id": run_id,
+        "callbacks": telemetry.callbacks(),
         "metadata": {
             "email_id": email_id,
             "model": getattr(agent.llm, "model_name", agent.MODEL),
             "app_version": version("email-triage-agent"),
             "trace_run_id": str(run_id),
+            **otel,
         },
     }
 

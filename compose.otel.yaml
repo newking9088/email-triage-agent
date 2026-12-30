@@ -1,0 +1,20 @@
+# Adds a local Grafana and sends the app's traces, metrics and logs to it:
+#   docker compose -f compose.yaml -f compose.otel.yaml up -d --build
+# See docs/opentelemetry.md
+x-otel: &otel
+  environment:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4318
+    # Send metrics every 10 seconds instead of 60, so you see them sooner
+    OTEL_METRIC_EXPORT_INTERVAL: "10000"
+  depends_on:
+    grafana:
+      condition: service_started
+
+services:
+  web: *otel
+  worker: *otel
+
+  grafana:
+    image: grafana/otel-lgtm:0.40.0
+    ports:
+      - "127.0.0.1:3001:3000"

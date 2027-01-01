@@ -2,10 +2,11 @@
 
 import os
 from contextlib import asynccontextmanager
+from html import escape
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -45,9 +46,11 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 
 
 @app.get("/", include_in_schema=False)
-def page() -> FileResponse:
-    """Serve the review page."""
-    return FileResponse(PAGE)
+def page() -> HTMLResponse:
+    """Serve the review page, with a link to the mailbox."""
+    html = PAGE.read_text(encoding="utf-8")
+    mailbox = os.getenv("MAILBOX_PAGE", "http://localhost:8025")
+    return HTMLResponse(html.replace("MAILBOX_PAGE", escape(mailbox)))
 
 
 @app.get("/health")

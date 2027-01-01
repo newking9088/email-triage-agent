@@ -2,7 +2,7 @@
 x-app: &app
   build: .
   image: email-triage-agent
-  env_file: .env
+  env_file: ${ENV_FILE:-.env}
   restart: unless-stopped
 
 services:
@@ -14,7 +14,7 @@ services:
       SMTP_PORT: "1025"
       MAILPIT_URL: http://mailpit:8025
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,7 +55,7 @@ services:
     volumes:
       - mail-data:/data
     ports:
-      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:${MAILBOX_PORT:-8025}:8025"
 
 volumes:
   postgres-data:

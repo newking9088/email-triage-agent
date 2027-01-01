@@ -2,15 +2,32 @@
 
 A LangGraph workflow that classifies customer support email, looks up relevant documentation, drafts a reply and holds it for human approval. The steps are fixed in code; models only read and write text.
 
-It is a production-style reference that runs on your machine: a mail server, a review page and Postgres, with no external services required apart from the model. The [architecture document](docs/architecture.md) covers who it is for, the risks and how each is handled, and links to a [record of each decision](docs/decisions/README.md). [Design questions](docs/design-questions.md) lists what to ask before building an agent.
+It is a production-style reference that runs on your machine: a mail server, a review page and Postgres, with no external services required apart from the model. A [demo](#demo) runs without a model or a key. The [architecture document](docs/architecture.md) covers who it is for, the risks and how each is handled, and links to a [record of each decision](docs/decisions/README.md). [Design questions](docs/design-questions.md) lists what to ask before building an agent.
 
 To see how changes are planned, checked, and released, read [How I run this repository](docs/how-i-work.md).
+
+## Demo
+
+Requires Docker and [uv](https://docs.astral.sh/uv/). It needs no key and no `.env` file:
+
+```bash
+uv run demo.py
+```
+
+It sends five made-up emails: a broken button, a double charge, a question, an attempt to steer the model, and a feature request. Then open:
+
+- http://localhost:8100 to review the drafts. The fourth email is held, with no draft, until you release or dismiss it.
+- http://localhost:8125 to read the replies you approve.
+
+A small [stand-in](demo/model.py) answers in place of the model. It matches keywords, so it shows how the app works, not how well a model does. Everything else is the real app. To use a real model, follow the [quick start](#quick-start).
+
+To delete the demo and its data, run `uv run demo.py --stop`.
 
 ## API keys
 
 | Key | Needed for | Where to get it |
 |---|---|---|
-| `OPENAI_API_KEY` | Required. Classifying and drafting | https://platform.openai.com/api-keys |
+| `OPENAI_API_KEY` | Required, except for the demo. Classifying and drafting | https://platform.openai.com/api-keys |
 | `LANGSMITH_API_KEY` | Optional. Evaluation and tracing | https://smith.langchain.com, under Settings, API Keys |
 | `TAVILY_API_KEY` | Optional. Web search | https://www.tavily.com/ |
 
@@ -214,6 +231,7 @@ evals/              labeled emails, LangSmith evaluation, baseline
 tests/              offline tests
 docs/               architecture and reference material
 scripts/            Agent Server demo
+demo.py, demo/      demo without a key, with a stand-in for the model
 compose.yaml        local stack: web, worker, Postgres, mail server
 ```
 
@@ -221,8 +239,6 @@ compose.yaml        local stack: web, worker, Postgres, mail server
 
 See [how to contribute](CONTRIBUTING.md), the [glossary](docs/glossary.md), the [changelog](CHANGELOG.md), [how a release is made](docs/releasing.md), and [how to report a vulnerability](SECURITY.md).
 
-## Reference and license
-
-Reference: LangChain's LangGraph Essentials course ([slides](docs/langgraph-v1-essentials.pdf)).
+## License
 
 Released under the [MIT License](LICENSE).

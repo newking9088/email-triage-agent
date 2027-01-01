@@ -1,0 +1,23 @@
+# Adds a stand-in for the model. demo.py uses it with compose.yaml.
+services:
+  web:
+    image: email-triage-demo
+    environment:
+      MAILBOX_PAGE: http://localhost:8125
+
+  worker:
+    image: email-triage-demo
+    depends_on:
+      model:
+        condition: service_healthy
+
+  model:
+    build: .
+    image: email-triage-demo
+    command: ["python", "/demo/model.py"]
+    volumes:
+      - ./demo/model.py:/demo/model.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080')"]
+      interval: 2s
+      retries: 30

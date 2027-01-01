@@ -8,6 +8,10 @@ Include the version, the steps to reproduce the problem, and what an attacker co
 
 This project is a reference system maintained on a best-effort basis, with no promised response time.
 
+## Checks
+
+Every pull request is [scanned](.github/workflows/scan.yml) for committed secrets, and a weekly run scans the whole history. The same workflow reports high and critical vulnerabilities in the locked dependencies, without blocking a merge.
+
 ## Supported versions
 
 Only the latest release receives fixes.

@@ -6,6 +6,8 @@ Changes you would notice as someone who runs this project. The format follows [K
 
 ### Added
 
+- `uv run demo.py` starts the app with five sample emails. It needs no key, because a stand-in answers in place of the model.
+- `WEB_PORT`, `MAILBOX_PORT`, and `ENV_FILE` change the ports and the settings file of the Compose stack.
 - A contributing guide, a glossary, and a description of how the repository is run.
 
 ## [0.1.2] - 2026-12-29

@@ -8,7 +8,7 @@ Use fictional email only, in issues, tests, and screenshots. Report security pro
 2. A maintainer labels it and, if it is planned, adds it to a [milestone](../../milestones) and the [project board](../../projects).
 3. Create a branch from `main`. Outside contributors use a fork.
 4. Open a [pull request](../../pulls) and fill in the template. Write `Closes #<issue number>` so that merging closes the issue.
-5. [CI](../../actions) runs lint, the tests, and a Docker build. `main` accepts changes only through a pull request that passes.
+5. [CI](../../actions) runs lint, the tests, and the demo. `main` accepts changes only through a pull request that passes.
 6. A maintainer merges it, and the branch is deleted.
 7. Changes reach users in a [release](../../releases). See [Releasing](docs/releasing.md).
 
